@@ -4,7 +4,7 @@
   "title": "Upgrade to the new version of our app",
   "message": "What's new in this update:",
   "releaseNotes": [
-    "Native keyboard can be enabled in settings",
-    "Average collected per day is added in date range report "
+    "Database bug fixed",
+    "Reports Screen UI updated "
   ]
 }
