@@ -119,5 +119,136 @@ void main() {
     final tomorrowReport = await dbHelper.getDateRangeReport(tomorrow, tomorrow);
     expect(tomorrowReport['totalCollected'], 0.0);
     expect((tomorrowReport['transactions'] as List).isEmpty, isTrue);
+
+    // Test _del_ stripping in getLastPaymentBorrowerCode and generateBorrowerCode
+    final b3Id = await db.insert('borrowers', {
+      'sync_id': 'b-sync-3',
+      'borrower_code': '177_del_1788147239000',
+      'name': 'Borrower 177',
+      'phone': '1112223334',
+      'created_at': 5000,
+      'updated_at': 5000,
+      'is_deleted': 0,
+      'is_dummy': 0,
+    });
+    final l3Id = await db.insert('loans', {
+      'sync_id': 'loan-sync-3',
+      'borrower_id': b3Id,
+      'loan_amount': 1000.0,
+      'interest_amount': 100.0,
+      'loan_date': '2026-09-13 15:00:00',
+      'status': 'active',
+      'created_at': 5000,
+      'updated_at': 5000,
+      'is_deleted': 0,
+    });
+    await db.insert('payments', {
+      'sync_id': 'pay-3',
+      'loan_id': l3Id,
+      'amount': 200.0,
+      'payment_date': '2026-09-13 16:00:00',
+      'created_at': 6000,
+      'updated_at': 6000,
+      'is_deleted': 0,
+    });
+
+    // Even though DB has '177_del_1788147239000', getLastPaymentBorrowerCode must return '177'
+    expect(await dbHelper.getLastPaymentBorrowerCode(), '177');
+
+    // generateBorrowerCode must parse '177' and return '178'
+    expect(await dbHelper.generateBorrowerCode(), '178');
+
+    // Test moveToActiveBorrower restores clean code
+    await dbHelper.moveToActiveBorrower(b3Id);
+    final updatedB3 = await db.query('borrowers', where: 'id = ?', whereArgs: [b3Id]);
+    expect(updatedB3.first['borrower_code'], '177');
+  });
+
+  test('Test closed loan duration finishes on last transaction day and active loan calculates to today', () async {
+    final dbHelper = DBHelper();
+    final db = await dbHelper.database;
+
+    await db.execute('DELETE FROM payments');
+    await db.execute('DELETE FROM loans');
+    await db.execute('DELETE FROM borrowers');
+
+    final bId = await db.insert('borrowers', {
+      'sync_id': 'b-duration-1',
+      'borrower_code': '201',
+      'name': 'Duration Tester',
+      'phone': '9998887776',
+      'created_at': 1000,
+      'updated_at': 1000,
+      'is_deleted': 0,
+      'is_dummy': 0,
+    });
+
+    // Loan started 100 days ago
+    final loanStartDate = DateTime.now().subtract(const Duration(days: 100));
+    final loanStartDateStr = loanStartDate.toIso8601String();
+
+    // 1. Insert an active loan
+    await db.insert('loans', {
+      'sync_id': 'loan-active-1',
+      'borrower_id': bId,
+      'loan_amount': 1000.0,
+      'interest_amount': 100.0,
+      'loan_date': loanStartDateStr,
+      'status': 'active',
+      'created_at': 1000,
+      'updated_at': 1000,
+      'is_deleted': 0,
+    });
+
+    final activeLoans = await dbHelper.getLoansForBorrower(bId);
+    expect(activeLoans.first.status, 'active');
+    // Active loan duration should be ~100 days (calculates to today)
+    expect(activeLoans.first.durationDays, 100);
+
+    // 2. Insert a closed loan that closed 60 days after start (i.e. 40 days ago)
+    final lastTransactionDate = loanStartDate.add(const Duration(days: 60));
+    final lastTransactionDateStr = lastTransactionDate.toIso8601String();
+
+    final closedLoanId = await db.insert('loans', {
+      'sync_id': 'loan-closed-1',
+      'borrower_id': bId,
+      'loan_amount': 2000.0,
+      'interest_amount': 200.0,
+      'loan_date': loanStartDateStr,
+      'end_date': lastTransactionDateStr,
+      'status': 'cleared',
+      'created_at': 1000,
+      'updated_at': 1000,
+      'is_deleted': 0,
+    });
+
+    await db.insert('payments', {
+      'sync_id': 'pay-closed-1',
+      'loan_id': closedLoanId,
+      'amount': 2200.0,
+      'payment_date': lastTransactionDateStr,
+      'created_at': 2000,
+      'updated_at': 2000,
+      'is_deleted': 0,
+    });
+
+    // Verify getLoansForBorrower returns the closed loan with duration frozen at 60 days
+    final loans = await dbHelper.getLoansForBorrower(bId);
+    final closedLoan = loans.firstWhere((l) => l.id == closedLoanId);
+    expect(closedLoan.status, 'cleared');
+    expect(closedLoan.durationDays, 60); // Must be 60 days (not 100 days!)
+
+    // Verify getCompletedLoans returns the exact last transaction date
+    final completed = await dbHelper.getCompletedLoans();
+    expect(completed.length, 1);
+    expect(completed.first['id'], closedLoanId);
+    expect(completed.first['end_date'], lastTransactionDateStr);
+
+    // Verify getLoanById also returns durationDays == 60
+    final fetchedLoan = await dbHelper.getLoanById(closedLoanId);
+    expect(fetchedLoan, isNotNull);
+    expect(fetchedLoan!.status, 'cleared');
+    expect(fetchedLoan.durationDays, 60);
   });
 }
+

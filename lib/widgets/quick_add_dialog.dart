@@ -69,10 +69,20 @@ class _QuickAddDialogState extends State<QuickAddDialog> {
     }
   }
 
+  static String? _sanitizeCode(String? code) {
+    if (code == null) return null;
+    final trimmed = code.trim();
+    if (trimmed.isEmpty) return null;
+    if (trimmed.contains('_del_')) {
+      return trimmed.split('_del_').first.trim();
+    }
+    return trimmed;
+  }
+
   @override
   void initState() {
     super.initState();
-    _lastEnteredCode = _persistedLastCode;
+    _lastEnteredCode = _sanitizeCode(_persistedLastCode);
     _loadPersistedLastCode();
     // Fetch borrowers if empty just in case
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -88,8 +98,9 @@ class _QuickAddDialogState extends State<QuickAddDialog> {
   Future<void> _loadPersistedLastCode() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final savedCode = prefs.getString('quick_add_last_entered_code');
+      final savedCode = _sanitizeCode(prefs.getString('quick_add_last_entered_code'));
       if (savedCode != null && savedCode.isNotEmpty) {
+        prefs.setString('quick_add_last_entered_code', savedCode);
         if (mounted) {
           setState(() {
             _persistedLastCode = savedCode;
@@ -101,7 +112,7 @@ class _QuickAddDialogState extends State<QuickAddDialog> {
       
       // Fallback: fetch most recent payment's borrower code from DB
       if (mounted) {
-        final lastCode = await context.read<LoanProvider>().getLastPaymentBorrowerCode();
+        final lastCode = _sanitizeCode(await context.read<LoanProvider>().getLastPaymentBorrowerCode());
         if (lastCode != null && lastCode.isNotEmpty && mounted) {
           setState(() {
             _persistedLastCode = lastCode;
@@ -523,7 +534,7 @@ class _QuickAddDialogState extends State<QuickAddDialog> {
         );
         
         // Save the last entered code
-        final savedCode = _matchedBorrower!.borrowerCode;
+        final savedCode = _sanitizeCode(_matchedBorrower!.displayBorrowerCode) ?? _matchedBorrower!.displayBorrowerCode;
         _persistedLastCode = savedCode;
         _lastEnteredCode = savedCode;
         SharedPreferences.getInstance().then((prefs) {
@@ -1780,8 +1791,9 @@ class _QuickAddDialogState extends State<QuickAddDialog> {
                                   onTap: (_lastEnteredCode != null && _lastEnteredCode != '-')
                                       ? () {
                                           HapticFeedback.selectionClick();
-                                          _codeController.text = _lastEnteredCode!;
-                                          _onCodeChanged(_lastEnteredCode!);
+                                          final codeToUse = _sanitizeCode(_lastEnteredCode) ?? _lastEnteredCode!;
+                                          _codeController.text = codeToUse;
+                                          _onCodeChanged(codeToUse);
                                           setState(() => _activeField = _QuickAddField.code);
                                           _codeFocusNode.requestFocus();
                                         }
@@ -1811,7 +1823,7 @@ class _QuickAddDialogState extends State<QuickAddDialog> {
                                         ),
                                         const SizedBox(height: 2),
                                         Text(
-                                          _lastEnteredCode ?? '-',
+                                          _sanitizeCode(_lastEnteredCode) ?? '-',
                                           style: TextStyle(
                                             fontSize: 16,
                                             height: 1.2,

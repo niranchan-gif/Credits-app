@@ -131,7 +131,10 @@ class _AddBorrowerScreenState extends State<AddBorrowerScreen> {
     // Validate borrower_code uniqueness if creating a borrower or editing a dummy borrower
     if (!_isEditMode || (_isEditMode && widget.borrower?.isDummy == true)) {
       final code = _codeCtrl.text.trim();
-      final existingWithCode = provider.borrowers.where((b) => b.borrowerCode.toLowerCase() == code.toLowerCase() && b.id != widget.borrower?.id);
+      final existingWithCode = provider.borrowers.where((b) =>
+          (b.borrowerCode.toLowerCase() == code.toLowerCase() ||
+              b.displayBorrowerCode.toLowerCase() == code.toLowerCase()) &&
+          b.id != widget.borrower?.id);
       if (existingWithCode.isNotEmpty) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('A borrower with this code already exists!'), backgroundColor: AppColors.error),

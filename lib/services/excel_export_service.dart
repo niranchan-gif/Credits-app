@@ -38,7 +38,7 @@ class ExcelExportService {
     excel.setDefaultSheet('Borrower Info');
 
     _addHeaderRow(summarySheet, ['Field', 'Value']);
-    _addRow(summarySheet, ['Unique ID', borrower.borrowerCode]);
+    _addRow(summarySheet, ['Unique ID', borrower.displayBorrowerCode]);
     _addRow(summarySheet, ['Name', borrower.name]);
     _addRow(summarySheet, ['Phone', borrower.phone]);
     _addRow(summarySheet, ['Address', borrower.address ?? '-']);
@@ -127,7 +127,7 @@ class ExcelExportService {
     final bytes = excel.encode();
     if (bytes == null) throw Exception('Failed to encode Excel file.');
     final fileName =
-        'Borrower_${borrower.borrowerCode}_${borrower.name.replaceAll(' ', '_')}_${DateFormat('yyyyMMdd_HHmm').format(DateTime.now())}.xlsx';
+        'Borrower_${borrower.displayBorrowerCode}_${borrower.name.replaceAll(' ', '_')}_${DateFormat('yyyyMMdd_HHmm').format(DateTime.now())}.xlsx';
 
     // ── Save File ────────────────────────────────────────────────
     final dir = await _getSaveDirectory();
@@ -183,7 +183,7 @@ class ExcelExportService {
 
     _addHeaderRow(summarySheet, ['Field', 'Value']);
     _addRow(summarySheet, ['Borrower Name', borrower.name]);
-    _addRow(summarySheet, ['Borrower ID', borrower.borrowerCode]);
+    _addRow(summarySheet, ['Borrower ID', borrower.displayBorrowerCode]);
     _addRow(summarySheet, ['Phone', borrower.phone]);
     summarySheet.appendRow([TextCellValue('')]);
     _addHeaderRow(summarySheet, ['Loan Detail', 'Amount (₹)']);
@@ -221,7 +221,7 @@ class ExcelExportService {
     final bytes = excel.encode();
     if (bytes == null) throw Exception('Failed to encode Excel file.');
     final fileName =
-        'Loan_${borrower.borrowerCode}_${DateFormat('yyyyMMdd').format(loan.loanDate)}_${DateFormat('HHmm').format(DateTime.now())}.xlsx';
+        'Loan_${borrower.displayBorrowerCode}_${DateFormat('yyyyMMdd').format(loan.loanDate)}_${DateFormat('HHmm').format(DateTime.now())}.xlsx';
 
     final dir = await _getSaveDirectory();
     final file = File('${dir.path}/$fileName');
@@ -307,7 +307,7 @@ class ExcelExportService {
       }
 
       _addRow(borrowerSheet, [
-        borrower.borrowerCode,
+        borrower.displayBorrowerCode,
         borrower.name,
         borrower.phone,
         activeLoans.length.toString(),
@@ -342,7 +342,7 @@ class ExcelExportService {
                 ?.fold<double>(0.0, (sum, p) => sum + p.amount) ??
             0.0;
         _addRow(loanSheet, [
-          borrower.borrowerCode,
+          borrower.displayBorrowerCode,
           borrower.name,
           DateFormat('dd/MM/yyyy').format(loan.loanDate),
           loan.loanAmount.toStringAsFixed(2),
@@ -373,7 +373,7 @@ class ExcelExportService {
           ..sort((a, b) => a.paymentDate.compareTo(b.paymentDate));
         for (final payment in payments) {
           _addRow(paymentSheet, [
-            borrower.borrowerCode,
+            borrower.displayBorrowerCode,
             borrower.name,
             DateFormat('dd/MM/yyyy').format(loan.loanDate),
             DateFormat('dd/MM/yyyy').format(payment.paymentDate),

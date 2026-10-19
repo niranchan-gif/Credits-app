@@ -25,6 +25,7 @@ class LoanDetailScreen extends StatefulWidget {
 }
 
 class _LoanDetailScreenState extends State<LoanDetailScreen> {
+  late Loan _loan;
   List<Payment> _payments = [];
   double _totalPaid = 0;
   bool _loading = true;
@@ -32,6 +33,7 @@ class _LoanDetailScreenState extends State<LoanDetailScreen> {
   @override
   void initState() {
     super.initState();
+    _loan = widget.loan;
     _loadData();
   }
 
@@ -40,8 +42,10 @@ class _LoanDetailScreenState extends State<LoanDetailScreen> {
     final provider = context.read<LoanProvider>();
     final payments = await provider.getPayments(widget.loan.id ?? 0);
     final totalPaid = await provider.getTotalPaid(widget.loan.id ?? 0);
+    final freshLoan = await provider.getLoanById(widget.loan.id ?? 0);
     if (mounted) {
       setState(() {
+        if (freshLoan != null) _loan = freshLoan;
         _payments = payments;
         _totalPaid = totalPaid;
         _loading = false;
@@ -177,11 +181,32 @@ class _LoanDetailScreenState extends State<LoanDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final loan = widget.loan;
+    final loan = _loan;
     final totalDue = loan.totalDue();
     final balance = totalDue - _totalPaid;
     final progress = totalDue > 0 ? (_totalPaid / totalDue).clamp(0.0, 1.0) : 0.0;
-    final days = DateTime.now().difference(loan.loanDate).inDays;
+    final isClosed = loan.status == 'cleared' || balance <= 0;
+
+    DateTime endPoint;
+    if (isClosed) {
+      if (_payments.isNotEmpty) {
+        final latestPayment = _payments.reduce(
+          (a, b) => a.paymentDate.isAfter(b.paymentDate) ? a : b,
+        );
+        endPoint = latestPayment.paymentDate;
+      } else if (loan.endDate != null) {
+        endPoint = loan.endDate!;
+      } else {
+        endPoint = loan.loanDate;
+      }
+    } else {
+      endPoint = DateTime.now();
+    }
+
+    final sDate = DateTime(loan.loanDate.year, loan.loanDate.month, loan.loanDate.day);
+    final eDate = DateTime(endPoint.year, endPoint.month, endPoint.day);
+    final diffDays = eDate.difference(sDate).inDays;
+    final days = diffDays < 0 ? 0 : diffDays;
 
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
@@ -205,7 +230,7 @@ class _LoanDetailScreenState extends State<LoanDetailScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        _buildLoanStatusCard(loan, totalDue, balance, progress, days),
+                        _buildLoanStatusCard(loan, totalDue, balance, progress, days, isClosed),
                         Padding(
                           padding: const EdgeInsets.fromLTRB(24, 12, 24, 16),
                           child: Row(
@@ -292,14 +317,17 @@ class _LoanDetailScreenState extends State<LoanDetailScreen> {
     );
   }
 
-  Widget _buildLoanStatusCard(Loan loan, double totalDue, double balance, double progress, int days) {
+  Widget _buildLoanStatusCard(Loan loan, double totalDue, double balance, double progress, int days, bool isClosed) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final statusColor = isClosed ? AppColors.success : (loan.status == 'active' ? AppColors.info : AppColors.success);
+
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
       child: GlassCard(
         borderRadius: 24,
         blur: 15,
-        color: Theme.of(context).brightness == Brightness.dark ? Colors.white.withValues(alpha: 0.05) : Colors.white.withValues(alpha: 0.45),
-        border: Border.all(color: Theme.of(context).brightness == Brightness.dark ? Colors.white.withValues(alpha: 0.1) : AppColors.accent.withValues(alpha: 0.2)),
+        color: isDark ? Colors.white.withValues(alpha: 0.05) : Colors.white.withValues(alpha: 0.45),
+        border: Border.all(color: isDark ? Colors.white.withValues(alpha: 0.1) : AppColors.accent.withValues(alpha: 0.2)),
         padding: const EdgeInsets.all(24),
         child: Column(
           children: [
@@ -309,9 +337,20 @@ class _LoanDetailScreenState extends State<LoanDetailScreen> {
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(loan.status.toUpperCase(), style: TextStyle(color: loan.status == 'active' ? AppColors.info : AppColors.success, fontWeight: FontWeight.bold, fontSize: 12, letterSpacing: 1.5)),
+                    Text(
+                      isClosed ? 'CLEARED' : loan.status.toUpperCase(),
+                      style: TextStyle(
+                        color: statusColor,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 12,
+                        letterSpacing: 1.5,
+                      ),
+                    ),
                     const SizedBox(height: 4),
-                    Text(balance > 0 ? 'Balance Due' : 'Fully Paid', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12)),
+                    Text(
+                      isClosed ? 'Fully Paid' : 'Balance Due',
+                      style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12),
+                    ),
                   ],
                 ),
                 Text(fmtINR(balance), style: TextStyle(color: balance > 0 ? AppColors.error : AppColors.success, fontWeight: FontWeight.bold, fontSize: 28)),
@@ -342,7 +381,21 @@ class _LoanDetailScreenState extends State<LoanDetailScreen> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text('Active for $days days', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant.withValues( alpha: 0.6), fontSize: 11)),
+                Expanded(
+                  child: Text(
+                    isClosed ? 'Closed in $days ${days == 1 ? 'day' : 'days'}' : 'Active for $days ${days == 1 ? 'day' : 'days'}',
+                    style: TextStyle(
+                      color: isClosed
+                          ? (isDark ? const Color(0xFF4ADE80) : const Color(0xFF16A34A))
+                          : Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
+                      fontWeight: isClosed ? FontWeight.w600 : FontWeight.normal,
+                      fontSize: 11,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                const SizedBox(width: 8),
                 Text('${(progress * 100).toStringAsFixed(0)}% Complete', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 11, fontWeight: FontWeight.bold)),
               ],
             ),

@@ -130,6 +130,51 @@ class LoanProvider extends ChangeNotifier {
         WHERE is_deleted = 1 AND borrower_code NOT LIKE '%_del_%'
       ''');
 
+      // Auto-heal any active borrowers whose borrower_code still has '_del_' suffix
+      final activeWithDel = await db.rawQuery(
+        "SELECT id, borrower_code FROM borrowers WHERE COALESCE(is_deleted, 0) = 0 AND borrower_code LIKE '%_del_%'"
+      );
+      for (final row in activeWithDel) {
+        final bId = row['id'] as int;
+        final rawCode = row['borrower_code'] as String;
+        final baseCode = rawCode.split('_del_').first.trim();
+        if (baseCode.isNotEmpty) {
+          final conflict = await db.rawQuery(
+            'SELECT id FROM borrowers WHERE borrower_code = ? AND id != ? AND COALESCE(is_deleted, 0) = 0',
+            [baseCode, bId],
+          );
+          if (conflict.isEmpty) {
+            await db.rawUpdate(
+              'UPDATE borrowers SET borrower_code = ? WHERE id = ?',
+              [baseCode, bId],
+            );
+          }
+        }
+      }
+
+      // Auto-heal closed loans: ensure end_date is strictly pegged to their latest payment date
+      await db.rawUpdate('''
+        UPDATE loans
+        SET end_date = (
+          SELECT MAX(p.payment_date) 
+          FROM payments p 
+          WHERE p.loan_id = loans.id AND COALESCE(p.is_deleted, 0) = 0
+        )
+        WHERE status = 'cleared'
+          AND EXISTS (
+            SELECT 1 FROM payments p 
+            WHERE p.loan_id = loans.id AND COALESCE(p.is_deleted, 0) = 0
+          )
+          AND (
+            end_date IS NULL 
+            OR end_date != (
+              SELECT MAX(p.payment_date) 
+              FROM payments p 
+              WHERE p.loan_id = loans.id AND COALESCE(p.is_deleted, 0) = 0
+            )
+          )
+      ''');
+
       final newBorrowers = await _db.getAllBorrowers(includeDummy: true);
       _borrowers = newBorrowers;
       
@@ -248,6 +293,10 @@ class LoanProvider extends ChangeNotifier {
 
   Future<List<Loan>> getLoans(int borrowerId) async {
     return await _db.getLoansForBorrower(borrowerId);
+  }
+
+  Future<Loan?> getLoanById(int loanId) async {
+    return await _db.getLoanById(loanId);
   }
 
   Future<void> addLoan(Loan loan) async {

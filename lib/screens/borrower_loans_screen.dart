@@ -659,10 +659,13 @@ class _BorrowerLoansScreenState extends State<BorrowerLoansScreen> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(
-                      DateFormat('dd MMM yyyy').format(loan.loanDate),
-                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: Theme.of(context).colorScheme.onSurface),
+                    Expanded(
+                      child: Text(
+                        DateFormat('dd MMM yyyy').format(loan.loanDate),
+                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: Theme.of(context).colorScheme.onSurface),
+                      ),
                     ),
+                    const SizedBox(width: 8),
                     Row(
                       children: [
                         if (_paidTodayLoanIds.contains(loan.id))
@@ -690,12 +693,41 @@ class _BorrowerLoansScreenState extends State<BorrowerLoansScreen> {
                   ],
                 ),
                 const SizedBox(height: 16),
-                if (loan.installmentDays != null && loan.installmentDays! > 0) ...[
+                if (isActive) ...[
                   Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
                       Icon(LucideIcons.calendar, size: 14, color: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.7)),
                       const SizedBox(width: 6),
-                      Text('${loan.installmentDays} days • Ends ${loan.endDate != null ? DateFormat('dd MMM').format(loan.endDate!) : 'N/A'}', style: TextStyle(fontSize: 13, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+                      Expanded(
+                        child: Text(
+                          'Active for ${loan.durationDays} ${loan.durationDays == 1 ? 'day' : 'days'}${loan.installmentDays != null && loan.installmentDays! > 0 ? ' • Target: ${loan.installmentDays} days' : ''}${loan.endDate != null ? ' • Ends ${DateFormat('dd MMM').format(loan.endDate!)}' : ''}',
+                          style: TextStyle(fontSize: 13, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                ] else ...[
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      const Icon(LucideIcons.checkCircle2, size: 14, color: AppColors.success),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          'Closed in ${loan.durationDays} ${loan.durationDays == 1 ? 'day' : 'days'}',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: isDark ? const Color(0xFF4ADE80) : const Color(0xFF16A34A),
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
                     ],
                   ),
                   const SizedBox(height: 14),

@@ -769,7 +769,8 @@ class DBHelper {
         'SELECT borrower_code FROM borrowers WHERE COALESCE(is_deleted, 0) = 0 AND COALESCE(is_dummy, 0) = 0 ORDER BY CAST(borrower_code AS INTEGER) DESC LIMIT 1');
     if (result.isEmpty) return '1';
     final last = result.first['borrower_code'] as String;
-    final nextNum = (int.tryParse(last) ?? 0) + 1;
+    final cleanLast = last.contains('_del_') ? last.split('_del_').first.trim() : last.trim();
+    final nextNum = (int.tryParse(cleanLast) ?? 0) + 1;
     return nextNum.toString();
   }
 
@@ -951,9 +952,36 @@ class DBHelper {
     final db = await database;
     final now = DateTime.now().millisecondsSinceEpoch;
     
-    await db.update('borrowers', 
-      {'is_dummy': 0, 'is_closed': 0, 'is_deleted': 0, 'updated_at': now},
-      where: 'id = ?', whereArgs: [id]);
+    final bRows = await db.query('borrowers', where: 'id = ?', whereArgs: [id]);
+    if (bRows.isNotEmpty) {
+      final currentCode = bRows.first['borrower_code'] as String? ?? '';
+      String targetCode = currentCode;
+      if (currentCode.contains('_del_')) {
+        final baseCode = currentCode.split('_del_').first.trim();
+        final conflict = await db.rawQuery(
+          'SELECT id FROM borrowers WHERE borrower_code = ? AND id != ? AND COALESCE(is_deleted, 0) = 0',
+          [baseCode, id],
+        );
+        if (conflict.isEmpty && baseCode.isNotEmpty) {
+          targetCode = baseCode;
+        } else {
+          targetCode = await generateBorrowerCode();
+        }
+      }
+      await db.update('borrowers', 
+        {
+          'is_dummy': 0, 
+          'is_closed': 0, 
+          'is_deleted': 0, 
+          'borrower_code': targetCode,
+          'updated_at': now
+        },
+        where: 'id = ?', whereArgs: [id]);
+    } else {
+      await db.update('borrowers', 
+        {'is_dummy': 0, 'is_closed': 0, 'is_deleted': 0, 'updated_at': now},
+        where: 'id = ?', whereArgs: [id]);
+    }
     _notifyMutationChanged();
   }
 
@@ -1072,18 +1100,38 @@ class DBHelper {
 
   Future<List<Loan>> getLoansForBorrower(int borrowerId) async {
     final db = await database;
-    final maps = await db.query(
-      'loans',
-      where: 'borrower_id = ? AND COALESCE(is_deleted, 0) = 0',
-      whereArgs: [borrowerId],
-      orderBy: 'loan_date DESC',
-    );
+    final maps = await db.rawQuery('''
+      SELECT l.*, 
+        CASE 
+          WHEN l.status = 'cleared' THEN 
+            COALESCE(
+              (SELECT MAX(p.payment_date) FROM payments p WHERE p.loan_id = l.id AND COALESCE(p.is_deleted, 0) = 0),
+              l.end_date
+            )
+          ELSE l.end_date 
+        END AS end_date
+      FROM loans l
+      WHERE l.borrower_id = ? AND COALESCE(l.is_deleted, 0) = 0
+      ORDER BY l.loan_date DESC
+    ''', [borrowerId]);
     return maps.map((m) => Loan.fromMap(m)).toList();
   }
 
   Future<Loan?> getLoanById(int loanId) async {
     final db = await database;
-    final maps = await db.query('loans', where: 'id = ?', whereArgs: [loanId]);
+    final maps = await db.rawQuery('''
+      SELECT l.*, 
+        CASE 
+          WHEN l.status = 'cleared' THEN 
+            COALESCE(
+              (SELECT MAX(p.payment_date) FROM payments p WHERE p.loan_id = l.id AND COALESCE(p.is_deleted, 0) = 0),
+              l.end_date
+            )
+          ELSE l.end_date 
+        END AS end_date
+      FROM loans l
+      WHERE l.id = ?
+    ''', [loanId]);
     if (maps.isEmpty) return null;
     return Loan.fromMap(maps.first);
   }
@@ -1203,11 +1251,16 @@ class DBHelper {
         
         // 4. Update status and end date if fully paid
         if (totalPaid >= totalDue) {
+          final maxDateRes = await txn.rawQuery(
+            'SELECT MAX(payment_date) as max_date FROM payments WHERE loan_id = ? AND COALESCE(is_deleted, 0) = 0',
+            [payment.loanId],
+          );
+          final maxDateStr = maxDateRes.first['max_date'] as String? ?? payment.paymentDate.toIso8601String();
           await txn.update(
             'loans',
             {
               'status': 'cleared',
-              'end_date': payment.paymentDate.toIso8601String(),
+              'end_date': maxDateStr,
               'updated_at': now,
             },
             where: 'id = ?',
@@ -1279,10 +1332,16 @@ class DBHelper {
             whereArgs: [loanId],
           );
         } else {
+          final maxDateRes = await txn.rawQuery(
+            'SELECT MAX(payment_date) as max_date FROM payments WHERE loan_id = ? AND COALESCE(is_deleted, 0) = 0',
+            [loanId],
+          );
+          final maxDateStr = maxDateRes.first['max_date'] as String?;
           await txn.update(
             'loans',
             {
               'status': 'cleared',
+              if (maxDateStr != null) 'end_date': maxDateStr,
               'updated_at': now,
             },
             where: 'id = ?',
@@ -1467,7 +1526,12 @@ class DBHelper {
         debugPrint('DB Mismatch! Pending amount is negative ($pending). Auto-repairing...');
         await db.rawUpdate('''
           UPDATE loans 
-          SET status = 'cleared', updated_at = ? 
+          SET status = 'cleared', 
+              end_date = COALESCE(
+                (SELECT MAX(payment_date) FROM payments WHERE loan_id = loans.id AND COALESCE(is_deleted, 0) = 0),
+                end_date
+              ),
+              updated_at = ? 
           WHERE id IN (
             SELECT l.id FROM loans l
             LEFT JOIN (SELECT loan_id, SUM(amount) as paid FROM payments WHERE COALESCE(is_deleted, 0) = 0 GROUP BY loan_id) p ON p.loan_id = l.id
@@ -1686,7 +1750,11 @@ class DBHelper {
       LIMIT 1
     ''');
     if (result.isNotEmpty) {
-      return result.first['borrower_code'] as String?;
+      final code = result.first['borrower_code'] as String?;
+      if (code != null && code.contains('_del_')) {
+        return code.split('_del_').first.trim();
+      }
+      return code;
     }
     return null;
   }
@@ -1870,13 +1938,18 @@ class DBHelper {
   Future<List<Map<String, dynamic>>> getCompletedLoans() async {
     final db = await database;
     return await db.rawQuery('''
-      SELECT l.id, l.loan_amount, l.interest_amount, l.loan_date, l.end_date, b.name as borrower_name, b.borrower_code 
+      SELECT l.id, l.loan_amount, l.interest_amount, l.loan_date, 
+        COALESCE(
+          (SELECT MAX(p.payment_date) FROM payments p WHERE p.loan_id = l.id AND COALESCE(p.is_deleted, 0) = 0),
+          l.end_date
+        ) as end_date, 
+        b.name as borrower_name, b.borrower_code 
       FROM loans l 
       JOIN borrowers b ON l.borrower_id = b.id 
       WHERE l.status = 'cleared' 
         AND COALESCE(l.is_deleted, 0) = 0 
         AND COALESCE(b.is_deleted, 0) = 0 
-      ORDER BY l.end_date DESC
+      ORDER BY end_date DESC
     ''');
   }
 

@@ -78,5 +78,17 @@ class Loan {
 
   double calculateInterest() => interestAmount;
   double totalDue() => loanAmount + interestAmount;
+
+  /// Duration of the loan in days.
+  /// For cleared loans, this stops at the last transaction/cleared date (endDate).
+  /// For active loans, this dynamically calculates up to today.
+  int get durationDays {
+    final sDate = DateTime(loanDate.year, loanDate.month, loanDate.day);
+    final eDate = (status == 'cleared' && endDate != null)
+        ? DateTime(endDate!.year, endDate!.month, endDate!.day)
+        : DateTime(DateTime.now().year, DateTime.now().month, DateTime.now().day);
+    final days = eDate.difference(sDate).inDays;
+    return days < 0 ? 0 : days;
+  }
 }
 
