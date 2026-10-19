@@ -319,18 +319,27 @@ class _ReportsScreenState extends State<ReportsScreen> {
                   const SizedBox(height: 24),
                   
                   _buildStatRow(
-                    _statCard('On Hand Cash', fmtINR(onHand), LucideIcons.home, 
-                      onHand >= 0 ? AppColors.success : AppColors.error, 
+                    _statCard(
+                      'On Hand Cash',
+                      fmtINR(onHand),
+                      LucideIcons.home,
+                      onHand >= 0 ? AppColors.success : AppColors.error,
                       onTap: () async {
                         await Navigator.push(
                           context,
                           MaterialPageRoute(builder: (_) => const OnHandCashScreen()),
                         );
                         if (mounted) _loadReports(force: true);
-                      }),
+                      },
+                    ),
                   ),
                   const SizedBox(height: 16),
-                  
+
+                  if (onHand < 0 && _totalInvested > 0) ...[
+                    _buildWarningCard(totalLoanedEver),
+                    const SizedBox(height: 16),
+                  ],
+
                   Row(
                     children: [
                       _statCard('Borrowers', '$totalBorrowers', LucideIcons.users, AppColors.info),
@@ -348,54 +357,76 @@ class _ReportsScreenState extends State<ReportsScreen> {
                     ],
                   ),
                   const SizedBox(height: 16),
-                  
-                  Row(
-                    children: [
-                      _statCard('Expenses', fmtINR(_totalExpenses), LucideIcons.receipt, AppColors.error),
-                      const SizedBox(width: 16),
-                      _statCard('Service Cost', fmtINR(_totalServiceCosts), LucideIcons.wrench, AppColors.warning,
-                        onTap: () async {
-                          await Navigator.push(
-                            context,
-                            MaterialPageRoute(builder: (_) => const ServiceCostScreen()),
-                          );
-                          if (mounted) _loadReports(force: true);
-                        }),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
 
                   Row(
                     children: [
-                      _statCard('Completed', fmtINR(totalCollectedEver), LucideIcons.checkSquare, AppColors.success, 
+                      _statCard(
+                        'Completed Loans',
+                        fmtINR(totalCollectedEver),
+                        LucideIcons.checkSquare,
+                        AppColors.success,
                         onTap: () async {
                           await Navigator.push(
                             context,
                             MaterialPageRoute(builder: (_) => const CompletedLoansScreen()),
                           );
                           if (mounted) _loadReports(force: true);
-                        }),
+                        },
+                      ),
                       const SizedBox(width: 16),
-                      _statCard('Date Range', 'Select Period', LucideIcons.calendarRange, AppColors.secondary, 
+                      _statCard(
+                        'Date Range Report',
+                        'Select Period',
+                        LucideIcons.calendarRange,
+                        AppColors.secondary,
                         onTap: () async {
                           await Navigator.push(
                             context,
                             MaterialPageRoute(builder: (_) => const DateRangeReportScreen()),
                           );
                           if (mounted) _loadReports(force: true);
-                        }),
+                        },
+                      ),
                     ],
                   ),
-                  const SizedBox(height: 24),
-
-                  if (onHand < 0 && _totalInvested > 0)
-                    _buildWarningCard(totalLoanedEver),
-
-
-
-                  _sectionLabel('Borrower Breakdown'),
                   const SizedBox(height: 16),
-                  ..._reports.map((report) => _buildBorrowerReportCard(report)),
+
+                  Row(
+                    children: [
+                      _statCard(
+                        'Expenses',
+                        fmtINR(_totalExpenses),
+                        LucideIcons.receipt,
+                        AppColors.error,
+                        onTap: () async {
+                          await Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => const OnHandCashScreen(
+                                initialIndex: 0,
+                                title: 'Expenses',
+                              ),
+                            ),
+                          );
+                          if (mounted) _loadReports(force: true);
+                        },
+                      ),
+                      const SizedBox(width: 16),
+                      _statCard(
+                        'Service Cost',
+                        fmtINR(_totalServiceCosts),
+                        LucideIcons.wrench,
+                        AppColors.warning,
+                        onTap: () async {
+                          await Navigator.push(
+                            context,
+                            MaterialPageRoute(builder: (_) => const ServiceCostScreen()),
+                          );
+                          if (mounted) _loadReports(force: true);
+                        },
+                      ),
+                    ],
+                  ),
                 ],
               ),
             ),
@@ -515,17 +546,45 @@ class _ReportsScreenState extends State<ReportsScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(color: color.withValues( alpha: 0.1), borderRadius: BorderRadius.circular(12)),
-                  child: Icon(icon, color: color, size: 20),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: color.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Icon(icon, color: color, size: 20),
+                    ),
+                    if (onTap != null)
+                      Icon(
+                        LucideIcons.arrowUpRight,
+                        size: 16,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.4),
+                      ),
+                  ],
                 ),
                 const SizedBox(height: 16),
                 FittedBox(
                   fit: BoxFit.scaleDown,
-                  child: Text(value, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 20, color: Theme.of(context).colorScheme.onSurface)),
+                  child: Text(
+                    value,
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 20,
+                      color: Theme.of(context).colorScheme.onSurface,
+                    ),
+                  ),
                 ),
-                Text(label, style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+                const SizedBox(height: 4),
+                Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
               ],
             ),
           ),
@@ -536,78 +595,6 @@ class _ReportsScreenState extends State<ReportsScreen> {
 
   Widget _buildStatRow(Widget card) {
     return Row(children: [card]);
-  }
-
-  Widget _buildBorrowerReportCard(BorrowerReport r) {
-    final b = r.borrower;
-    final progress = r.totalDue > 0 ? (r.totalPaid / r.totalDue).clamp(0.0, 1.0) : 0.0;
-
-    return Container(
-      margin: const EdgeInsets.only(bottom: 16),
-      child: PremiumCard(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  decoration: BoxDecoration(color: AppColors.accent.withValues( alpha: 0.1), borderRadius: BorderRadius.circular(8)),
-                  child: Text(b.displayBorrowerCode, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.accent)),
-                ),
-                const SizedBox(width: 12),
-                Expanded(child: Text(b.name, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Theme.of(context).colorScheme.onSurface))),
-                Text(fmtINR(r.balance), style: TextStyle(color: r.balance > 0 ? AppColors.error : AppColors.success, fontWeight: FontWeight.bold)),
-              ],
-            ),
-            const SizedBox(height: 20),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                _miniStatItem('Principal', fmtINR(r.totalLoanAmount)),
-                _miniStatItem('Interest', fmtINR(r.totalInterest)),
-                _miniStatItem('Collected', fmtINR(r.totalPaid)),
-              ],
-            ),
-            const SizedBox(height: 20),
-            Stack(
-              children: [
-                Container(height: 6, decoration: BoxDecoration(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(3))),
-                AnimatedContainer(
-                  duration: const Duration(milliseconds: 1000),
-                  height: 6,
-                  width: (MediaQuery.of(context).size.width - 80) * progress,
-                  decoration: BoxDecoration(
-                    gradient: AppColors.primaryGradient,
-                    borderRadius: BorderRadius.circular(3),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text('Progress', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant.withValues( alpha: 0.6), fontSize: 11)),
-                Text('${(progress * 100).toStringAsFixed(0)}%', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 11, fontWeight: FontWeight.bold)),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _miniStatItem(String label, String value) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(label, style: TextStyle(fontSize: 10, color: Theme.of(context).colorScheme.onSurfaceVariant.withValues( alpha: 0.6))),
-        const SizedBox(height: 2),
-        Text(value, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Theme.of(context).colorScheme.onSurface)),
-      ],
-    );
   }
 }
 

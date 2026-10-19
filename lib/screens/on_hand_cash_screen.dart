@@ -13,7 +13,14 @@ import '../services/backup_freshness_service.dart';
 import '../widgets/app_keyboard/app_keyboard.dart';
 
 class OnHandCashScreen extends StatefulWidget {
-  const OnHandCashScreen({super.key});
+  final int initialIndex;
+  final String? title;
+
+  const OnHandCashScreen({
+    super.key,
+    this.initialIndex = 0,
+    this.title,
+  });
 
   @override
   State<OnHandCashScreen> createState() => _OnHandCashScreenState();
@@ -26,7 +33,11 @@ class _OnHandCashScreenState extends State<OnHandCashScreen>
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 4, vsync: this);
+    _tabController = TabController(
+      length: 4,
+      vsync: this,
+      initialIndex: widget.initialIndex.clamp(0, 3),
+    );
   }
 
   @override
@@ -40,7 +51,7 @@ class _OnHandCashScreenState extends State<OnHandCashScreen>
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        title: const Text('On Hand Cash'),
+        title: Text(widget.title ?? 'On Hand Cash'),
         bottom: TabBar(
           controller: _tabController,
           isScrollable: true,

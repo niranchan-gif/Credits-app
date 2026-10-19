@@ -509,6 +509,7 @@ class _DateRangeReportScreenState extends State<DateRangeReportScreen> with Sing
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final df = DateFormat('dd MMM yyyy');
     final dateRangeStr = _selectedRange != null
         ? '${df.format(_selectedRange!.start)} - ${df.format(_selectedRange!.end)}'
@@ -622,8 +623,19 @@ class _DateRangeReportScreenState extends State<DateRangeReportScreen> with Sing
                       TabBar(
                         controller: _tabController,
                         labelColor: AppColors.accent,
-                        unselectedLabelColor: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
+                        unselectedLabelColor: isDark
+                            ? Colors.white.withValues(alpha: 0.75)
+                            : const Color(0xFF475569),
+                        labelStyle: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 14,
+                        ),
+                        unselectedLabelStyle: const TextStyle(
+                          fontWeight: FontWeight.w600,
+                          fontSize: 14,
+                        ),
                         indicatorColor: AppColors.accent,
+                        indicatorWeight: 3,
                         indicatorSize: TabBarIndicatorSize.tab,
                         tabs: const [
                           Tab(text: "Transactions"),
@@ -1074,14 +1086,37 @@ class _SliverAppBarDelegate extends SliverPersistentHeaderDelegate {
 
   @override
   Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final bgColor = isDark ? const Color(0xFF0F1714) : const Color(0xFFE8F0EA);
+    final isElevated = shrinkOffset > 0 || overlapsContent;
+
     return Container(
-      color: Theme.of(context).scaffoldBackgroundColor,
+      decoration: BoxDecoration(
+        color: bgColor,
+        border: Border(
+          bottom: BorderSide(
+            color: isDark
+                ? Colors.white.withValues(alpha: 0.12)
+                : Colors.black.withValues(alpha: 0.08),
+            width: 1,
+          ),
+        ),
+        boxShadow: isElevated
+            ? [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.08),
+                  blurRadius: 8,
+                  offset: const Offset(0, 3),
+                ),
+              ]
+            : null,
+      ),
       child: _tabBar,
     );
   }
 
   @override
   bool shouldRebuild(_SliverAppBarDelegate oldDelegate) {
-    return false;
+    return true;
   }
 }
