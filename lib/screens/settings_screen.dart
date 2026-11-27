@@ -512,6 +512,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     
                     updateProgress(0.8, 'Closing local database...');
                     await DBHelper().switchDatabase();
+                    if (mounted) {
+                      await context.read<LoanProvider>().loadBorrowers();
+                    }
                     
                     updateProgress(1.0, 'Done.');
                   },

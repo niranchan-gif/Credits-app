@@ -12,21 +12,7 @@ class GoogleDriveJsonBackupService {
   static const String backupFileName = 'credits_backup.json.enc';
 
   Future<String> _getOrCreateBackupFolderId(drive.DriveApi driveApi) async {
-    final searchResult = await driveApi.files.list(
-      q: "name = '$backupFolderName' and mimeType = 'application/vnd.google-apps.folder' and trashed = false",
-      spaces: 'drive',
-      $fields: 'files(id, name)',
-    );
-    if (searchResult.files != null && searchResult.files!.isNotEmpty) {
-      return searchResult.files!.first.id!;
-    }
-    
-    final folder = drive.File()
-      ..name = backupFolderName
-      ..mimeType = 'application/vnd.google-apps.folder';
-      
-    final createdFolder = await driveApi.files.create(folder);
-    return createdFolder.id!;
+    return await GoogleDriveService().findOrCreateBackupsFolder(driveApi);
   }
 
   Future<void> uploadJson(String localPath) async {

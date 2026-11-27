@@ -6,8 +6,10 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../services/notification_service.dart';
 import '../../services/auto_backup_manager.dart';
 import '../../services/google_drive_service.dart';
+import '../../services/legacy_drive_backup_migration_service.dart';
 import '../app_lock_wrapper.dart';
 import '../auth/sign_in_screen.dart';
+import '../drive_folder_selection_screen.dart';
 import '../main_navigation_screen.dart';
 import '../../services/update_service.dart';
 import '../force_update_screen.dart';
@@ -27,6 +29,7 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
   bool _animationMinimumReached = false;
   bool _navigated = false;
   bool _isSignedIn = false;
+  bool _needsMandatoryMigration = false;
   UpdateCheckResult? _updateResult;
 
   // Background color matching the unified brand palette
@@ -141,6 +144,9 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
       final notifFuture = NotificationService().init().catchError((_) {});
 
       _isSignedIn = await driveFuture;
+      _needsMandatoryMigration = await LegacyDriveBackupMigrationService()
+          .needsMandatoryMigration()
+          .catchError((_) => false);
       _updateResult = await updateFuture;
       await notifFuture;
 
@@ -171,9 +177,16 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
     if ((force || (_animationMinimumReached && _backendInitialized)) && !_navigated) {
       _navigated = true;
       Widget nextScreen;
-      Widget appScreen = _isSignedIn
-          ? const AppLockWrapper(child: MainNavigationScreen())
-          : const SignInScreen();
+      Widget appScreen;
+      if (_needsMandatoryMigration) {
+        appScreen = _isSignedIn
+            ? const DriveFolderSelectionScreen(isMandatory: true)
+            : const SignInScreen(isMandatoryMigration: true);
+      } else {
+        appScreen = _isSignedIn
+            ? const AppLockWrapper(child: MainNavigationScreen())
+            : const SignInScreen();
+      }
 
       if (_updateResult != null &&
           (_updateResult!.status == UpdateStatus.mandatoryUpdate || _updateResult!.status == UpdateStatus.optionalUpdate) &&

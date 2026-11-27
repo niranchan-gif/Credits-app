@@ -16,6 +16,9 @@ import '../services/auto_backup_manager.dart';
 import '../services/google_drive_excel_backup_service.dart';
 import '../services/json_restore_service.dart';
 import '../services/google_drive_json_backup_service.dart';
+import '../services/legacy_drive_backup_migration_service.dart';
+import '../database/db_helper.dart';
+import '../widgets/legacy_migration_dialog.dart';
 import '../utils/app_colors.dart';
 import '../utils/date_parser.dart';
 import '../widgets/premium_card.dart';
@@ -113,6 +116,65 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
     try {
       final account = await _driveService.connectAccount();
       if (account != null) {
+        // Switch SQLite database to the newly connected account's DB
+        await DBHelper().switchDatabase();
+
+        // Check if the newly connected account has a cloud backup to restore
+        try {
+          final isDbEmpty = await DBHelper().isDatabaseEmpty();
+          final authClient = await _driveService.getAuthClient();
+          final driveApi = drive.DriveApi(authClient);
+
+          final folderResult = await driveApi.files.list(
+            q: "name = '${GoogleDriveJsonBackupService.backupFolderName}' and mimeType = 'application/vnd.google-apps.folder' and trashed = false",
+            spaces: 'drive',
+            $fields: 'files(id)',
+          );
+
+          drive.File? backupFile;
+          if (folderResult.files != null && folderResult.files!.isNotEmpty) {
+            final folderId = folderResult.files!.first.id!;
+            final fileList = await driveApi.files.list(
+              q: "parents in '$folderId' and name='${GoogleDriveJsonBackupService.backupFileName}' and trashed=false",
+              spaces: 'drive',
+              $fields: 'files(id, name, modifiedTime, createdTime)',
+            );
+            if (fileList.files != null && fileList.files!.isNotEmpty) {
+              backupFile = fileList.files!.first;
+            }
+          }
+
+          if (backupFile != null) {
+            final prefs = await SharedPreferences.getInstance();
+            final driveTime = backupFile.modifiedTime ?? backupFile.createdTime ?? DateTime.now();
+            final localTimeStr = prefs.getString('local_db_last_modified_timestamp');
+            final localTime = localTimeStr != null ? DateTime.tryParse(localTimeStr) : null;
+
+            final shouldRestore = isDbEmpty ||
+                (localTime != null && driveTime.toUtc().isAfter(localTime.toUtc().add(const Duration(minutes: 2))));
+
+            if (shouldRestore) {
+              await JsonRestoreService().restoreFromDrive();
+              await prefs.setString('local_db_last_modified_timestamp', driveTime.toUtc().toIso8601String());
+              await prefs.setBool('is_backup_blocked', false);
+              await prefs.setBool('last_drive_check_success', true);
+            }
+          } else {
+            final migrationSvc = LegacyDriveBackupMigrationService();
+            if (!await migrationSvc.isMigrationCompleted()) {
+              await migrationSvc.runMigration();
+            }
+          }
+        } catch (e) {
+          debugPrint('BackupRestoreScreen: Account switch backup check/restore failed: $e');
+        }
+
+        if (mounted) {
+          await context.read<LoanProvider>().loadBorrowers();
+          if (!mounted) return;
+          await showLegacyMigrationPromptIfNeeded(context);
+        }
+
         setState(() {
           _isDriveConnected = true;
           _driveEmail = account.email;
@@ -128,7 +190,9 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
     } catch (e) {
       _showErrorSnackbar('Google sign-in failed: $e');
     } finally {
-      setState(() => _isDriveLoading = false);
+      if (mounted) {
+        setState(() => _isDriveLoading = false);
+      }
     }
   }
 
@@ -154,6 +218,10 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
     setState(() => _isDriveLoading = true);
     try {
       await _driveService.disconnectAccount();
+      await DBHelper().switchDatabase();
+      if (mounted) {
+        await context.read<LoanProvider>().loadBorrowers();
+      }
       setState(() {
         _isDriveConnected = false;
         _driveEmail = null;
@@ -166,7 +234,9 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
     } catch (e) {
       _showErrorSnackbar('Disconnect failed: $e');
     } finally {
-      setState(() => _isDriveLoading = false);
+      if (mounted) {
+        setState(() => _isDriveLoading = false);
+      }
     }
   }
 

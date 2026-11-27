@@ -12,6 +12,7 @@ import '../widgets/read_only_banner.dart';
 import '../services/auto_backup_manager.dart';
 import '../widgets/progress_dialog.dart';
 import '../widgets/glass_card.dart';
+import '../widgets/legacy_migration_dialog.dart';
 import '../widgets/app_keyboard/app_keyboard.dart';
 import '../widgets/smooth_animated_indexed_stack.dart';
 
@@ -43,6 +44,11 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
         },
       );
     }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        showLegacyMigrationPromptIfNeeded(context);
+      }
+    });
   }
 
   @override

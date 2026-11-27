@@ -7,8 +7,11 @@ import 'package:lucide_icons/lucide_icons.dart';
 import 'package:open_filex/open_filex.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../models/app_update_info.dart';
+import '../services/excel_backup_service.dart';
+import '../widgets/progress_dialog.dart';
 import '../widgets/rocket_update_header.dart';
 import '../config/update_message.dart';
 
@@ -39,6 +42,8 @@ class _ForceUpdateScreenState extends State<ForceUpdateScreen> {
   bool _isLaunching = false;
   bool _hasLaunched = false;
   bool _isCancelled = false;
+  bool _localBackupDone = false;
+  String? _localBackupPath;
   String _errorMessage = '';
   String? _downloadedApkPath;
   http.Client? _httpClient;
@@ -49,8 +54,43 @@ class _ForceUpdateScreenState extends State<ForceUpdateScreen> {
     super.dispose();
   }
 
+  /// Exports a local Excel backup before allowing the user to update.
+  Future<void> _performLocalBackup() async {
+    String? exportedPath;
+    await showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => ProgressDialog(
+        title: 'Creating Local Backup',
+        successMessage: 'Backup Saved',
+        errorMessage: 'Backup Failed',
+        action: (updateProgress) async {
+          final path = await ExcelBackupService.exportFullBackup(
+            onProgress: (p) => updateProgress(p, 'Saving local backup...'),
+          );
+          exportedPath = path;
+          final prefs = await SharedPreferences.getInstance();
+          await prefs.setString('last_excel_backup_date', DateTime.now().toIso8601String());
+          await prefs.setString('last_excel_backup_path', path);
+        },
+      ),
+    );
+
+    if (exportedPath != null && mounted) {
+      setState(() {
+        _localBackupDone = true;
+        _localBackupPath = exportedPath;
+        _errorMessage = '';
+      });
+    }
+  }
+
   /// Downloads APK directly inside the app with live progress tracking
   Future<void> _startUpdate() async {
+    if (!_localBackupDone) {
+      setState(() => _errorMessage = 'Please create a local backup before updating.');
+      return;
+    }
     if (widget.updateInfo.downloadUrl.isEmpty) {
       setState(() => _errorMessage = 'Update URL is missing.');
       return;
@@ -525,7 +565,65 @@ class _ForceUpdateScreenState extends State<ForceUpdateScreen> {
                                         }
                                       },
                                     ),
+                                  ] else if (!_localBackupDone) ...[
+                                    Container(
+                                      padding: const EdgeInsets.all(12),
+                                      margin: const EdgeInsets.only(bottom: 12),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFFDAA464).withValues(alpha: 0.12),
+                                        borderRadius: BorderRadius.circular(12),
+                                        border: Border.all(
+                                          color: const Color(0xFFDAA464).withValues(alpha: 0.4),
+                                        ),
+                                      ),
+                                      child: Row(
+                                        children: [
+                                          const Icon(LucideIcons.shieldAlert, color: Color(0xFFDAA464), size: 18),
+                                          const SizedBox(width: 10),
+                                          Expanded(
+                                            child: Text(
+                                              'Save a local backup first to protect your data before updating.',
+                                              style: GoogleFonts.manrope(
+                                                fontSize: 12.5,
+                                                fontWeight: FontWeight.w600,
+                                                color: isDark ? Colors.white.withValues(alpha: 0.85) : const Color(0xFF4A5F55),
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    _buildActionButton(
+                                      text: 'Create Local Backup',
+                                      icon: LucideIcons.download,
+                                      gradient: const LinearGradient(
+                                        colors: [
+                                          Color(0xFFDAA464),
+                                          Color(0xFFB57C36),
+                                        ],
+                                      ),
+                                      onPressed: _performLocalBackup,
+                                    ),
                                   ] else ...[
+                                    if (_localBackupPath != null)
+                                      Padding(
+                                        padding: const EdgeInsets.only(bottom: 10),
+                                        child: Row(
+                                          mainAxisAlignment: MainAxisAlignment.center,
+                                          children: [
+                                            const Icon(LucideIcons.checkCircle2, color: Color(0xFF13A383), size: 16),
+                                            const SizedBox(width: 6),
+                                            Text(
+                                              'Local backup saved! Ready to update.',
+                                              style: GoogleFonts.manrope(
+                                                fontSize: 12.5,
+                                                fontWeight: FontWeight.w700,
+                                                color: const Color(0xFF13A383),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
                                     _buildActionButton(
                                       text: 'Update Now',
                                       icon: LucideIcons.rocket,
@@ -559,21 +657,22 @@ class _ForceUpdateScreenState extends State<ForceUpdateScreen> {
                                     ),
                                   ),
 
-                                  Center(
-                                    child: TextButton(
-                                      onPressed: _openInBrowser,
-                                      child: Text(
-                                        'Download via Browser instead',
-                                        style: GoogleFonts.manrope(
-                                          fontSize: 12.5,
-                                          color: isDark
-                                              ? const Color(0xFFDAA464).withValues(alpha: 0.85)
-                                              : const Color(0xFFAD752B),
-                                          decoration: TextDecoration.underline,
+                                  if (_localBackupDone)
+                                    Center(
+                                      child: TextButton(
+                                        onPressed: _openInBrowser,
+                                        child: Text(
+                                          'Download via Browser instead',
+                                          style: GoogleFonts.manrope(
+                                            fontSize: 12.5,
+                                            color: isDark
+                                                ? const Color(0xFFDAA464).withValues(alpha: 0.85)
+                                                : const Color(0xFFAD752B),
+                                            decoration: TextDecoration.underline,
+                                          ),
                                         ),
                                       ),
                                     ),
-                                  ),
                                 ],
 
                                 const SizedBox(height: 12),

@@ -15,7 +15,7 @@ class GoogleDriveService {
   final GoogleSignIn _googleSignIn = GoogleSignIn(
     scopes: [
       'email',
-      'https://www.googleapis.com/auth/drive',
+      'https://www.googleapis.com/auth/drive.file',
     ],
   );
 
@@ -71,6 +71,14 @@ class GoogleDriveService {
       await prefs.remove('last_gdrive_backup_health');
       await prefs.remove('google_drive_excel_backup_file_id');
       await prefs.remove('last_excel_backup_checksum');
+      // Clear account-specific timestamps so the next sign-in (even with a
+      // different account) always compares Drive vs a clean slate instead of
+      // the previous account's stale local timestamp.
+      await prefs.remove('local_db_last_modified_timestamp');
+      await prefs.remove('is_backup_blocked');
+      await prefs.remove('last_drive_check_success');
+      await prefs.remove('json_upload_pending');
+      await prefs.remove('selected_gdrive_folder_id');
       debugPrint('GoogleDriveService: Account disconnected.');
     } catch (e) {
       debugPrint('GoogleDriveService: Disconnect failed: $e');
@@ -118,18 +126,55 @@ class GoogleDriveService {
         DateTime.now().toUtc().add(const Duration(hours: 1)),
       ),
       null, // Refresh token is managed automatically by google_sign_in package
-      ['https://www.googleapis.com/auth/drive'],
+      ['https://www.googleapis.com/auth/drive.file'],
     );
 
     return gauth.authenticatedClient(http.Client(), credentials);
   }
 
-  /// Find or create the app backup folder `CreditsAppBackups` on Google Drive.
-  /// Returns the Folder ID.
-  Future<String> findOrCreateBackupsFolder(drive.DriveApi driveApi) async {
+  static const String _prefFolderIdPrefix = 'selected_gdrive_folder_id_';
+
+  Future<String?> getSavedBackupFolderId() async {
+    final prefs = await SharedPreferences.getInstance();
+    final email = _googleSignIn.currentUser?.email ?? prefs.getString('google_drive_account_email');
+    if (email != null && email.isNotEmpty) {
+      return prefs.getString('$_prefFolderIdPrefix$email');
+    }
+    return prefs.getString('selected_gdrive_folder_id');
+  }
+
+  Future<void> saveBackupFolderId(String folderId) async {
+    final prefs = await SharedPreferences.getInstance();
+    final email = _googleSignIn.currentUser?.email ?? prefs.getString('google_drive_account_email');
+    if (email != null && email.isNotEmpty) {
+      await prefs.setString('$_prefFolderIdPrefix$email', folderId);
+    }
+    await prefs.setString('selected_gdrive_folder_id', folderId);
+    debugPrint('GoogleDriveService: Saved backup folder ID ($folderId)');
+  }
+
+  Future<void> clearSavedBackupFolderId() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove('selected_gdrive_folder_id');
+  }
+
+  /// Find an existing `CreditsAppBackups` folder (checking saved folder ID first)
+  /// without creating a new one. Returns null if none is accessible.
+  Future<String?> findBackupsFolder(drive.DriveApi driveApi) async {
     const folderName = 'CreditsAppBackups';
-    
-    // 1. Search for existing folder
+
+    final savedId = await getSavedBackupFolderId();
+    if (savedId != null && savedId.isNotEmpty) {
+      try {
+        final f = await driveApi.files.get(savedId, $fields: 'id, trashed') as drive.File;
+        if (f.id != null && f.trashed != true) {
+          return f.id!;
+        }
+      } catch (e) {
+        debugPrint('GoogleDriveService: Saved folder ID $savedId invalid/inaccessible: $e');
+      }
+    }
+
     final listResult = await driveApi.files.list(
       q: "name = '$folderName' and mimeType = 'application/vnd.google-apps.folder' and trashed = false",
       spaces: 'drive',
@@ -138,17 +183,33 @@ class GoogleDriveService {
 
     final files = listResult.files;
     if (files != null && files.isNotEmpty) {
-      return files.first.id!;
+      final id = files.first.id!;
+      await saveBackupFolderId(id);
+      return id;
+    }
+    return null;
+  }
+
+  /// Find or create the app backup folder `CreditsAppBackups` on Google Drive.
+  /// Returns the Folder ID.
+  Future<String> findOrCreateBackupsFolder(drive.DriveApi driveApi) async {
+    const folderName = 'CreditsAppBackups';
+
+    final existingId = await findBackupsFolder(driveApi);
+    if (existingId != null) {
+      return existingId;
     }
 
-    // 2. Folder does not exist: create it
+    // Folder does not exist: create it and persist its ID
     final folder = drive.File()
       ..name = folderName
       ..mimeType = 'application/vnd.google-apps.folder';
 
     final createdFolder = await driveApi.files.create(folder);
-    debugPrint('GoogleDriveService: Created folder $folderName with ID ${createdFolder.id}');
-    return createdFolder.id!;
+    final createdId = createdFolder.id!;
+    await saveBackupFolderId(createdId);
+    debugPrint('GoogleDriveService: Created folder $folderName with ID $createdId');
+    return createdId;
   }
 
   /// Lists all backups currently stored in Google Drive

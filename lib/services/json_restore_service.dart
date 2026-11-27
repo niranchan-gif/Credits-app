@@ -28,15 +28,10 @@ class JsonRestoreService {
       final driveApi = drive.DriveApi(authClient);
 
       onProgress?.call(0.10, 'Locating backup folder...');
-      final folderResult = await driveApi.files.list(
-        q: "name = '${GoogleDriveJsonBackupService.backupFolderName}' and mimeType = 'application/vnd.google-apps.folder' and trashed = false",
-        spaces: 'drive',
-        $fields: 'files(id)',
-      );
-      if (folderResult.files == null || folderResult.files!.isEmpty) {
+      final folderId = await driveService.findBackupsFolder(driveApi);
+      if (folderId == null) {
         throw Exception('Backup folder not found on Google Drive.');
       }
-      final folderId = folderResult.files!.first.id!;
 
       onProgress?.call(0.15, 'Finding backup file...');
       final fileList = await driveApi.files.list(
@@ -60,23 +55,48 @@ class JsonRestoreService {
       
       if (bytes.isEmpty) throw Exception('Downloaded file is empty.');
 
-      onProgress?.call(0.40, 'Decrypting backup...');
-      final decryptedZipBytes = BackupEncryptionService.decryptBytes(bytes, currentUser.id);
+      await restoreFromEncryptedBytes(
+        bytes,
+        currentUser.id,
+        onProgress: onProgress,
+        progressOffset: 0.40,
+      );
+    } finally {
+      DBHelper.isRestoring = false;
+    }
+  }
 
-      onProgress?.call(0.50, 'Decompressing data...');
+  /// Decrypts, decompresses, validates in a temporary SQLite database, and
+  /// atomically swaps the active database from raw encrypted `credits_backup.json.enc` bytes.
+  Future<void> restoreFromEncryptedBytes(
+    List<int> bytes,
+    String googleAccountId, {
+    void Function(double progress, String message)? onProgress,
+    double progressOffset = 0.0,
+  }) async {
+    DBHelper.isRestoring = true;
+    double scale(double p) => (progressOffset + p * (1.0 - progressOffset)).clamp(0.0, 1.0);
+
+    try {
+      if (bytes.isEmpty) throw Exception('Backup file is empty.');
+
+      onProgress?.call(scale(0.05), 'Decrypting backup...');
+      final decryptedZipBytes = BackupEncryptionService.decryptBytes(bytes, googleAccountId);
+
+      onProgress?.call(scale(0.15), 'Decompressing data...');
       final decompressedBytes = gzip.decode(decryptedZipBytes);
       final jsonString = utf8.decode(decompressedBytes);
       final payload = jsonDecode(jsonString) as Map<String, dynamic>;
 
-      if (payload['schemaVersion'] < 15) {
+      if ((payload['schemaVersion'] as int? ?? 0) < 15) {
         throw Exception('Backup schema too old. Expected 15 or higher.');
       }
-      
-      onProgress?.call(0.55, 'Validating backup structure...');
+
+      onProgress?.call(scale(0.25), 'Validating backup structure...');
       final data = payload['data'] as Map<String, dynamic>;
       final databasesDir = await getDatabasesPath();
       final tempDbPath = p.join(databasesDir, 'restore_temp_${DateTime.now().millisecondsSinceEpoch}.db');
-      
+
       final dbHelper = DBHelper();
       final tempFile = File(tempDbPath);
       if (await tempFile.exists()) {
@@ -86,13 +106,13 @@ class JsonRestoreService {
         final aux = File('$tempDbPath$ext');
         if (await aux.exists()) await aux.delete();
       }
-      
-      onProgress?.call(0.60, 'Creating validation database...');
+
+      onProgress?.call(scale(0.35), 'Creating validation database...');
       final tempDb = await dbHelper.createEmptyDatabase(tempDbPath);
-      
+
       final tables = ['borrowers', 'loans', 'payments', 'investments', 'expenses', 'service_costs', 'day_notes'];
-      
-      onProgress?.call(0.65, 'Importing data...');
+
+      onProgress?.call(scale(0.45), 'Importing data...');
       final batch = tempDb.batch();
       for (final table in tables) {
         if (data.containsKey(table)) {
@@ -106,32 +126,32 @@ class JsonRestoreService {
           }
         }
       }
-      onProgress?.call(0.80, 'Writing data to database...');
+      onProgress?.call(scale(0.65), 'Writing data to database...');
       await batch.commit(noResult: true);
-      
-      onProgress?.call(0.87, 'Running integrity check...');
+
+      onProgress?.call(scale(0.75), 'Running integrity check...');
       final integrityCheck = await tempDb.rawQuery('PRAGMA integrity_check');
       if (integrityCheck.first.values.first != 'ok') {
         await tempDb.close();
         throw Exception('Database integrity check failed after importing JSON!');
       }
-      
+
       try {
         await tempDb.rawQuery('PRAGMA wal_checkpoint(FULL)');
       } catch (_) {}
 
       await tempDb.close();
 
-      onProgress?.call(0.90, 'Preparing database swap...');
+      onProgress?.call(scale(0.82), 'Preparing database swap...');
       final currentDbPath = await dbHelper.getCurrentDbPath();
       await dbHelper.closeDatabase();
-      
+
       final safetyCopyPath = '$currentDbPath.bak';
       if (await File(currentDbPath).exists()) {
         await File(currentDbPath).copy(safetyCopyPath);
       }
-      
-      onProgress?.call(0.95, 'Replacing database...');
+
+      onProgress?.call(scale(0.90), 'Replacing database...');
       try {
         // Remove existing WAL, SHM, and journal files so old logs don't conflict
         for (final ext in ['-wal', '-shm', '-journal']) {
@@ -156,12 +176,11 @@ class JsonRestoreService {
           }
         } catch (_) {}
       }
-      
-      onProgress?.call(0.98, 'Reopening database...');
+
+      onProgress?.call(scale(0.97), 'Reopening database...');
       DBHelper.isRestoring = false;
       await dbHelper.database;
       onProgress?.call(1.0, 'Restore complete!');
-      
     } finally {
       DBHelper.isRestoring = false;
     }

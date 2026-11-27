@@ -12,8 +12,10 @@ import '../../database/db_helper.dart';
 import '../../services/google_drive_service.dart';
 import '../../services/json_restore_service.dart';
 import '../../services/google_drive_json_backup_service.dart';
+import '../../services/legacy_drive_backup_migration_service.dart';
 import '../../utils/app_colors.dart';
 import '../app_lock_wrapper.dart';
+import '../drive_folder_selection_screen.dart';
 import '../main_navigation_screen.dart';
 import '../../widgets/glass_card.dart';
 import '../../widgets/progress_dialog.dart';
@@ -21,7 +23,12 @@ import '../../widgets/progress_dialog.dart';
 /// Sign-in / Registration screen for the Credits app.
 /// Shown when the user is not signed in or has no account registered.
 class SignInScreen extends StatefulWidget {
-  const SignInScreen({super.key});
+  final bool isMandatoryMigration;
+
+  const SignInScreen({
+    super.key,
+    this.isMandatoryMigration = false,
+  });
 
   @override
   State<SignInScreen> createState() => _SignInScreenState();
@@ -100,6 +107,17 @@ class _SignInScreenState extends State<SignInScreen>
       // Switch to the account's specific local database
       await DBHelper().switchDatabase();
 
+      // If this account hasn't completed folder selection/migration, force it now
+      final needsMigration = await LegacyDriveBackupMigrationService().needsMandatoryMigration();
+      if (needsMigration && mounted) {
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute(
+            builder: (_) => const DriveFolderSelectionScreen(isMandatory: true),
+          ),
+        );
+        return;
+      }
+
       // Check for backups and restore if any
       await _checkAndRestoreBackup(driveService);
 
@@ -162,6 +180,17 @@ class _SignInScreenState extends State<SignInScreen>
               await context.read<LoanProvider>().loadBorrowers();
             }
             restoreSuccess = true;
+
+            // ── Legacy Migration: check if old backup exists elsewhere ──────
+            // Run silently in background after sign-in. Does not block the user.
+            final migrationSvc = LegacyDriveBackupMigrationService();
+            if (!await migrationSvc.isMigrationCompleted()) {
+              migrationSvc.runMigration().then((state) {
+                debugPrint('[SignIn] Background migration completed with state: $state');
+              }).catchError((e) {
+                debugPrint('[SignIn] Background migration error: $e');
+              });
+            }
             return;
           }
 
