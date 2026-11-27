@@ -113,20 +113,6 @@ class _AddBorrowerScreenState extends State<AddBorrowerScreen> {
     if (!_formKey.currentState!.validate()) return;
 
     final provider = context.read<LoanProvider>();
-    final phone = _phoneCtrl.text.trim();
-
-    if (phone.isNotEmpty) {
-      final existingBorrowers = provider.borrowers.where((b) => b.phone == phone);
-      if (existingBorrowers.isNotEmpty) {
-        final isDuplicate = !_isEditMode || existingBorrowers.first.id != widget.borrower?.id;
-        if (isDuplicate) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('A borrower with this phone already exists!'), backgroundColor: AppColors.error),
-          );
-          return;
-        }
-      }
-    }
 
     // Validate borrower_code uniqueness if creating a borrower or editing a dummy borrower
     if (!_isEditMode || (_isEditMode && widget.borrower?.isDummy == true)) {

@@ -15,7 +15,7 @@ class GoogleDriveService {
   final GoogleSignIn _googleSignIn = GoogleSignIn(
     scopes: [
       'email',
-      'https://www.googleapis.com/auth/drive.file',
+      'https://www.googleapis.com/auth/drive',
     ],
   );
 
@@ -118,7 +118,7 @@ class GoogleDriveService {
         DateTime.now().toUtc().add(const Duration(hours: 1)),
       ),
       null, // Refresh token is managed automatically by google_sign_in package
-      ['https://www.googleapis.com/auth/drive.file'],
+      ['https://www.googleapis.com/auth/drive'],
     );
 
     return gauth.authenticatedClient(http.Client(), credentials);
