@@ -7,7 +7,9 @@ import '../models/borrower.dart';
 import '../models/loan.dart';
 import '../providers/loan_provider.dart';
 import '../utils/app_colors.dart';
+import '../utils/app_typography.dart';
 import '../widgets/app_keyboard/app_keyboard.dart';
+import '../widgets/app_ui.dart';
 import '../widgets/premium_card.dart';
 
 class AddLoanScreen extends StatefulWidget {
@@ -46,7 +48,9 @@ class _AddLoanScreenState extends State<AddLoanScreen> {
     _interestAmountCtrl = TextEditingController();
     _installmentDaysCtrl = TextEditingController();
     _notesCtrl = TextEditingController();
-    _loanDateCtrl = TextEditingController(text: DateFormat('dd MMMM yyyy').format(_loanDate));
+    _loanDateCtrl = TextEditingController(
+      text: DateFormat('dd MMMM yyyy').format(_loanDate),
+    );
   }
 
   @override
@@ -60,12 +64,21 @@ class _AddLoanScreenState extends State<AddLoanScreen> {
   }
 
   Future<void> _pickDate() async {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final picked = await showDatePicker(
       context: context,
       initialDate: _loanDate,
       firstDate: DateTime(2000),
       lastDate: DateTime.now(),
-      builder: (context, child) => Theme(data: Theme.of(context).copyWith(colorScheme: Theme.of(context).colorScheme.copyWith(primary: AppColors.accent, surface: Theme.of(context).colorScheme.surface)), child: child!),
+      builder: (context, child) => Theme(
+        data: Theme.of(context).copyWith(
+          colorScheme: Theme.of(context).colorScheme.copyWith(
+                primary: AppColors.accentFor(isDark),
+                surface: Theme.of(context).colorScheme.surface,
+              ),
+        ),
+        child: child!,
+      ),
     );
     if (picked != null) {
       setState(() {
@@ -85,7 +98,11 @@ class _AddLoanScreenState extends State<AddLoanScreen> {
     final loan = Loan(
       borrowerId: widget.borrower.id!,
       loanAmount: double.parse(_loanAmountCtrl.text.trim()),
-      interestAmount: double.parse(_interestAmountCtrl.text.trim().isEmpty ? '0' : _interestAmountCtrl.text.trim()),
+      interestAmount: double.parse(
+        _interestAmountCtrl.text.trim().isEmpty
+            ? '0'
+            : _interestAmountCtrl.text.trim(),
+      ),
       loanDate: _loanDate,
       installmentDays: installmentDays,
       endDate: _calculatedEndDate,
@@ -98,100 +115,157 @@ class _AddLoanScreenState extends State<AddLoanScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final accent = AppColors.accentFor(isDark);
+
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         title: const Text('Add New Loan'),
       ),
-      body: Form(
-        key: _formKey,
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 10, 20, 40),
-          children: [
-            _sectionLabel('Borrower: ${widget.borrower.name}'),
-            PremiumCard(
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                children: [
-                  _buildField(
-                    controller: _loanAmountCtrl,
-                    label: 'Loan Amount (₹)',
-                    icon: LucideIcons.coins,
-                    keyboardType: TextInputType.number,
-                    validator: (v) => v == null || v.trim().isEmpty ? 'Amount required' : null,
+      body: SafeArea(
+        top: false,
+        child: Form(
+          key: _formKey,
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 36),
+            children: [
+              AppSectionHeader(
+                title: 'Borrower',
+                trailing: AppStatusBadge(
+                  label: widget.borrower.displayBorrowerCode,
+                  color: accent,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: Text(
+                  widget.borrower.name,
+                  style: AppTypography.borrowerName(
+                    color: AppColors.primaryText(isDark),
+                    fontSize: 16,
                   ),
-                  const SizedBox(height: 16),
-                  GestureDetector(
-                    onTap: _pickDate,
-                    child: AbsorbPointer(
-                      child: _buildField(
-                        controller: _loanDateCtrl,
-                        label: 'Loan Date',
-                        icon: LucideIcons.calendar,
-                        readOnly: true,
+                ),
+              ),
+              const SizedBox(height: 16),
+              PremiumCard(
+                padding: const EdgeInsets.all(18),
+                child: Column(
+                  children: [
+                    _buildField(
+                      controller: _loanAmountCtrl,
+                      label: 'Loan Amount (₹)',
+                      icon: LucideIcons.coins,
+                      keyboardType: TextInputType.number,
+                      validator: (v) => v == null || v.trim().isEmpty
+                          ? 'Amount required'
+                          : null,
+                    ),
+                    const SizedBox(height: 14),
+                    GestureDetector(
+                      onTap: _pickDate,
+                      child: AbsorbPointer(
+                        child: _buildField(
+                          controller: _loanDateCtrl,
+                          label: 'Loan Date',
+                          icon: LucideIcons.calendar,
+                          readOnly: true,
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 16),
-                  _buildField(
-                    controller: _installmentDaysCtrl,
-                    label: 'Duration (Days)',
-                    icon: LucideIcons.timer,
-                    keyboardType: TextInputType.number,
-                    onChanged: (v) => setState(() {}),
-                  ),
-                  if (_calculatedEndDate != null) ...[
-                    const SizedBox(height: 12),
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(color: AppColors.accent.withValues( alpha: 0.1), borderRadius: BorderRadius.circular(12)),
-                      child: Text(
-                        'Ends on: ${DateFormat('dd MMM yyyy').format(_calculatedEndDate!)}',
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(color: AppColors.accent, fontWeight: FontWeight.bold, fontSize: 13),
+                    const SizedBox(height: 14),
+                    _buildField(
+                      controller: _installmentDaysCtrl,
+                      label: 'Duration (Days)',
+                      icon: LucideIcons.timer,
+                      keyboardType: TextInputType.number,
+                      onChanged: (v) => setState(() {}),
+                    ),
+                    if (_calculatedEndDate != null) ...[
+                      const SizedBox(height: 12),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 10,
+                        ),
+                        decoration: BoxDecoration(
+                          color: accent.withValues(alpha: isDark ? 0.14 : 0.08),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: accent.withValues(alpha: 0.22),
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(
+                              LucideIcons.calendarCheck,
+                              size: 15,
+                              color: accent,
+                            ),
+                            const SizedBox(width: 8),
+                            Flexible(
+                              child: Text(
+                                'Ends on ${DateFormat('dd MMM yyyy').format(_calculatedEndDate!)}',
+                                style: AppTypography.label(
+                                  color: accent,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
+                    ],
+                    const SizedBox(height: 14),
+                    _buildField(
+                      controller: _interestAmountCtrl,
+                      label: 'Interest Amount (₹)',
+                      icon: LucideIcons.trendingUp,
+                      keyboardType: TextInputType.number,
+                      validator: (v) =>
+                          v == null || v.trim().isEmpty ? 'Required' : null,
                     ),
                   ],
-                  const SizedBox(height: 16),
-                  _buildField(
-                    controller: _interestAmountCtrl,
-                    label: 'Interest Amount (₹)',
-                    icon: LucideIcons.trendingUp,
-                    keyboardType: TextInputType.number,
-                    validator: (v) => v == null || v.trim().isEmpty ? 'Required' : null,
-                  ),
-                ],
+                ),
               ),
-            ),
-            const SizedBox(height: 24),
-            _sectionLabel('Additional Notes'),
-            _buildField(
-              controller: _notesCtrl,
-              label: 'Internal Notes',
-              icon: LucideIcons.stickyNote,
-              maxLines: 3,
-            ),
-            const SizedBox(height: 40),
-            SizedBox(
-              height: 56,
-              child: ElevatedButton(
-                onPressed: _isSaving ? null : _save,
-                child: _isSaving 
-                  ? const CircularProgressIndicator(color: Colors.white)
-                  : const Text('Create Loan'),
+              const SizedBox(height: 22),
+              const AppSectionHeader(title: 'Additional Notes'),
+              const SizedBox(height: 10),
+              PremiumCard(
+                padding: const EdgeInsets.all(18),
+                child: _buildField(
+                  controller: _notesCtrl,
+                  label: 'Internal Notes',
+                  icon: LucideIcons.stickyNote,
+                  maxLines: 3,
+                ),
               ),
-            ),
-          ],
+              const SizedBox(height: 28),
+              SizedBox(
+                height: 54,
+                width: double.infinity,
+                child: ElevatedButton(
+                  onPressed: _isSaving ? null : _save,
+                  child: _isSaving
+                      ? const SizedBox(
+                          width: 22,
+                          height: 22,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2.4,
+                            color: Colors.white,
+                          ),
+                        )
+                      : const Text('Create Loan'),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
-    );
-  }
-
-  Widget _sectionLabel(String label) {
-    return Padding(
-      padding: const EdgeInsets.only(left: 4, bottom: 12),
-      child: Text(label, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Theme.of(context).colorScheme.onSurfaceVariant)),
     );
   }
 
@@ -207,7 +281,9 @@ class _AddLoanScreenState extends State<AddLoanScreen> {
   }) {
     final appKbType = keyboardType == TextInputType.number
         ? AppKeyboardType.number
-        : (keyboardType == TextInputType.phone ? AppKeyboardType.phone : AppKeyboardType.text);
+        : (keyboardType == TextInputType.phone
+            ? AppKeyboardType.phone
+            : AppKeyboardType.text);
 
     return AppTextFormField(
       controller: controller,
@@ -222,4 +298,3 @@ class _AddLoanScreenState extends State<AddLoanScreen> {
     );
   }
 }
-

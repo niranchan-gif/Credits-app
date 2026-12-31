@@ -8,6 +8,8 @@ import '../providers/loan_provider.dart';
 import '../services/google_drive_service.dart';
 import '../services/legacy_drive_backup_migration_service.dart';
 import '../utils/app_colors.dart';
+import '../utils/app_typography.dart';
+import '../widgets/app_ui.dart';
 import '../widgets/progress_dialog.dart';
 import 'app_lock_wrapper.dart';
 import 'auth/sign_in_screen.dart';
@@ -189,8 +191,8 @@ class _DriveFolderSelectionScreenState
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final textColor = isDark ? AppColors.textPrimaryDark : AppColors.textPrimary;
-    final subtextColor = isDark ? AppColors.textSecondaryDark : AppColors.textSecondary;
+    final textColor = AppColors.primaryText(isDark);
+    final subtextColor = AppColors.secondaryText(isDark);
     final email = _driveService.currentUser?.email ?? '';
 
     return PopScope(
@@ -209,102 +211,66 @@ class _DriveFolderSelectionScreenState
         ),
         body: SafeArea(
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 16),
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
             child: _isChecking
-                ? Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const CircularProgressIndicator(color: AppColors.accent),
-                        const SizedBox(height: 20),
-                        Text(
-                          'Checking your Google Drive backup...',
-                          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: textColor),
-                          textAlign: TextAlign.center,
-                        ),
-                      ],
-                    ),
+                ? const AppLoadingState(
+                    message: 'Checking your Google Drive backup...',
                   )
                 : _error != null
-                    ? Center(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(LucideIcons.wifiOff, size: 48, color: AppColors.error),
-                            const SizedBox(height: 16),
-                            Text(
-                              _error!,
-                              style: TextStyle(fontSize: 15, color: textColor),
-                              textAlign: TextAlign.center,
-                            ),
-                            const SizedBox(height: 20),
-                            ElevatedButton(
-                              onPressed: _autoConnectOrPrompt,
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: AppColors.accent,
-                                foregroundColor: Colors.white,
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                              ),
-                              child: const Text('Try Again'),
-                            ),
-                          ],
-                        ),
+                    ? AppErrorState(
+                        title: 'Connection Issue',
+                        message: _error!,
+                        onRetry: _autoConnectOrPrompt,
                       )
-                    : Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(20),
-                            decoration: BoxDecoration(
-                              color: AppColors.accent.withValues(alpha: 0.12),
-                              shape: BoxShape.circle,
-                            ),
-                            child: const Icon(LucideIcons.cloud, size: 48, color: AppColors.accent),
-                          ),
-                          const SizedBox(height: 24),
-                          Text(
-                            'Restore Cloud Backup?',
-                            style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: textColor),
-                            textAlign: TextAlign.center,
-                          ),
-                          const SizedBox(height: 12),
-                          Text(
-                            'If you already have a backup on Google Drive${email.isNotEmpty ? ' ($email)' : ''}, '
-                            'tap below to select it. Otherwise, continue to start syncing your current data.',
-                            style: TextStyle(fontSize: 14, height: 1.5, color: subtextColor),
-                            textAlign: TextAlign.center,
-                          ),
-                          const SizedBox(height: 32),
-                          SizedBox(
-                            width: double.infinity,
-                            height: 50,
-                            child: ElevatedButton.icon(
-                              onPressed: _pickBackupFile,
-                              icon: const Icon(LucideIcons.folderOpen, size: 18),
-                              label: const Text(
-                                'Select Backup from Google Drive',
-                                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                    : Center(
+                        child: SingleChildScrollView(
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.all(20),
+                                decoration: BoxDecoration(
+                                  color: AppColors.accentFor(isDark).withValues(alpha: isDark ? 0.16 : 0.10),
+                                  shape: BoxShape.circle,
+                                ),
+                                child: Icon(LucideIcons.cloud, size: 46, color: AppColors.accentFor(isDark)),
                               ),
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: AppColors.accent,
-                                foregroundColor: Colors.white,
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                              const SizedBox(height: 22),
+                              Text(
+                                'Restore Cloud Backup?',
+                                style: AppTypography.screenTitle(color: textColor),
+                                textAlign: TextAlign.center,
                               ),
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          SizedBox(
-                            width: double.infinity,
-                            height: 48,
-                            child: TextButton(
-                              onPressed: _continueWithoutOldBackup,
-                              child: Text(
-                                'Continue Without Restoring',
-                                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: subtextColor),
+                              const SizedBox(height: 12),
+                              Text(
+                                'If you already have a backup on Google Drive${email.isNotEmpty ? ' ($email)' : ''}, '
+                                'tap below to select it. Otherwise, continue to start syncing your current data.',
+                                style: AppTypography.body(color: subtextColor),
+                                textAlign: TextAlign.center,
                               ),
-                            ),
+                              const SizedBox(height: 28),
+                              SizedBox(
+                                width: double.infinity,
+                                child: ElevatedButton.icon(
+                                  onPressed: _pickBackupFile,
+                                  icon: const Icon(LucideIcons.folderOpen, size: 18),
+                                  label: const Text('Select Backup from Google Drive'),
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                              SizedBox(
+                                width: double.infinity,
+                                child: TextButton(
+                                  onPressed: _continueWithoutOldBackup,
+                                  child: Text(
+                                    'Continue Without Restoring',
+                                    style: AppTypography.label(color: subtextColor),
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
-                        ],
+                        ),
                       ),
           ),
         ),

@@ -10,6 +10,7 @@ import '../utils/date_parser.dart';
 import '../utils/app_colors.dart';
 import '../utils/app_typography.dart';
 import '../widgets/app_keyboard/app_keyboard.dart';
+import '../widgets/glass_card.dart';
 
 enum _TimeFilter { all, thisMonth, thisYear }
 
@@ -75,7 +76,6 @@ class _InvestmentScreenState extends State<InvestmentScreen> {
       backgroundColor: Colors.transparent,
       builder: (ctx) {
         final isDark = Theme.of(ctx).brightness == Brightness.dark;
-        final surfaceColor = Theme.of(ctx).colorScheme.surface;
         final onSurface = Theme.of(ctx).colorScheme.onSurface;
         final onSurfaceVariant = Theme.of(ctx).colorScheme.onSurfaceVariant;
 
@@ -95,23 +95,13 @@ class _InvestmentScreenState extends State<InvestmentScreen> {
 
         return StatefulBuilder(
           builder: (modalCtx, setModalState) {
-            return Container(
+            return GlassModalSheet(
+              borderRadius: 28,
               padding: EdgeInsets.only(
                 left: 20,
                 right: 20,
                 top: 12,
                 bottom: MediaQuery.of(modalCtx).viewInsets.bottom + 24,
-              ),
-              decoration: BoxDecoration(
-                color: surfaceColor,
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.2),
-                    blurRadius: 30,
-                    offset: const Offset(0, -5),
-                  ),
-                ],
               ),
               child: SingleChildScrollView(
                 child: Column(
@@ -633,16 +623,10 @@ class _InvestmentScreenState extends State<InvestmentScreen> {
       padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 20),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(22),
-        gradient: LinearGradient(
-          colors: isDark
-              ? [const Color(0xFF0F382C), const Color(0xFF07211A)]
-              : [const Color(0xFF285A48), const Color(0xFF1B3F32)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
+        gradient: AppColors.heroCardGradient,
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF0F382C).withValues(alpha: isDark ? 0.4 : 0.25),
+            color: AppColors.accent.withValues(alpha: isDark ? 0.30 : 0.20),
             blurRadius: 18,
             offset: const Offset(0, 6),
           ),
@@ -688,28 +672,15 @@ class _InvestmentScreenState extends State<InvestmentScreen> {
     required int allCount,
     required bool isDark,
   }) {
-    final surfaceColor = Theme.of(context).colorScheme.surface;
     final onSurfaceVariant = Theme.of(context).colorScheme.onSurfaceVariant;
 
     return Column(
       children: [
-        // Search bar
-        Container(
-          height: 46,
-          decoration: BoxDecoration(
-            color: surfaceColor,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(
-              color: onSurfaceVariant.withValues(alpha: 0.15),
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.04),
-                blurRadius: 10,
-                offset: const Offset(0, 3),
-              ),
-            ],
-          ),
+        // Glass Search bar
+        GlassCard(
+          borderRadius: 14,
+          blur: 14,
+          padding: EdgeInsets.zero,
           child: TextField(
             controller: _searchCtrl,
             focusNode: _searchFocusNode,
@@ -736,6 +707,10 @@ class _InvestmentScreenState extends State<InvestmentScreen> {
               hintText: 'Search notes or amount...',
               hintStyle: TextStyle(fontSize: 13, color: onSurfaceVariant.withValues(alpha: 0.7)),
               prefixIcon: Icon(LucideIcons.search, size: 18, color: onSurfaceVariant),
+              filled: false,
+              border: InputBorder.none,
+              enabledBorder: InputBorder.none,
+              focusedBorder: InputBorder.none,
               suffixIcon: _searchQuery.isNotEmpty
                   ? IconButton(
                       icon: const Icon(LucideIcons.x, size: 16),
@@ -745,7 +720,6 @@ class _InvestmentScreenState extends State<InvestmentScreen> {
                       },
                     )
                   : null,
-              border: InputBorder.none,
               contentPadding: const EdgeInsets.symmetric(vertical: 12),
             ),
           ),
@@ -875,15 +849,15 @@ class _InvestmentScreenState extends State<InvestmentScreen> {
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface,
+        color: AppColors.cardSurface(isDark),
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
-          color: onSurfaceVariant.withValues(alpha: 0.12),
+          color: AppColors.subtleBorder(isDark),
           width: 1,
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.03),
+            color: Colors.black.withValues(alpha: isDark ? 0.20 : 0.035),
             blurRadius: 10,
             offset: const Offset(0, 3),
           ),
@@ -995,12 +969,13 @@ class _InvestmentScreenState extends State<InvestmentScreen> {
 
             // Trailing Delete Action
             IconButton(
+              tooltip: 'Delete investment',
               icon: Icon(
                 LucideIcons.trash2,
                 size: 18,
-                color: onSurfaceVariant.withValues(alpha: 0.6),
+                color: AppColors.errorFor(isDark).withValues(alpha: 0.8),
               ),
-              splashRadius: 20,
+              constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
               onPressed: () => _deleteInvestment(id, amount, date),
             ),
           ],

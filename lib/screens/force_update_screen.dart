@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../models/app_update_info.dart';
 import '../services/excel_backup_service.dart';
+import '../utils/app_colors.dart';
 import '../utils/app_typography.dart';
 import '../widgets/progress_dialog.dart';
 import '../widgets/rocket_update_header.dart';
@@ -399,7 +400,7 @@ class _ForceUpdateScreenState extends State<ForceUpdateScreen> {
         ? widget.updateInfo.message!
         : UpdateMessageConfig.message;
 
-    final Color bottomNavColor = isDark ? const Color(0xFF010E0A) : const Color(0xFFE4F0EB);
+    final Color bottomNavColor = AppColors.canvasColor(isDark);
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle(
@@ -429,15 +430,14 @@ class _ForceUpdateScreenState extends State<ForceUpdateScreen> {
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
-                  colors: isDark
-                      ? [
-                          Colors.black.withValues(alpha: 0.4),
-                          Colors.black.withValues(alpha: 0.6),
-                        ]
-                      : [
-                          Colors.white.withValues(alpha: 0.5),
-                          Colors.white.withValues(alpha: 0.7),
-                        ],
+                  colors: [
+                    AppColors.canvasColor(isDark).withValues(
+                      alpha: isDark ? 0.40 : 0.45,
+                    ),
+                    AppColors.canvasColor(isDark).withValues(
+                      alpha: isDark ? 0.65 : 0.72,
+                    ),
+                  ],
                 ),
               ),
               child: SafeArea(
@@ -469,7 +469,7 @@ class _ForceUpdateScreenState extends State<ForceUpdateScreen> {
                                 Text(
                                   updateTitle,
                                   style: AppTypography.screenTitle(
-                                    color: isDark ? Colors.white : const Color(0xFF142921),
+                                    color: AppColors.primaryText(isDark),
                                   ),
                                 ),
                                 if (updateSubtitle.isNotEmpty) ...[
@@ -478,7 +478,7 @@ class _ForceUpdateScreenState extends State<ForceUpdateScreen> {
                                     updateSubtitle,
                                     style: AppTypography.body(
                                       fontWeight: FontWeight.w500,
-                                      color: isDark ? Colors.white.withValues(alpha: 0.7) : const Color(0xFF4A5F55),
+                                      color: AppColors.secondaryText(isDark),
                                     ),
                                   ),
                                 ],
@@ -496,23 +496,21 @@ class _ForceUpdateScreenState extends State<ForceUpdateScreen> {
                                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                                     margin: const EdgeInsets.only(bottom: 14),
                                     decoration: BoxDecoration(
-                                      color: isDark ? const Color(0xFF3B1212) : const Color(0xFFFEF2F2),
+                                      color: AppColors.errorFor(isDark).withValues(alpha: isDark ? 0.16 : 0.10),
                                       borderRadius: BorderRadius.circular(14),
                                       border: Border.all(
-                                        color: isDark
-                                            ? const Color(0xFFEF4444).withValues(alpha: 0.4)
-                                            : const Color(0xFFF87171).withValues(alpha: 0.5),
+                                        color: AppColors.errorFor(isDark).withValues(alpha: 0.35),
                                       ),
                                     ),
                                     child: Row(
                                       children: [
-                                        const Icon(LucideIcons.alertCircle, color: Color(0xFFEF4444), size: 18),
+                                        Icon(LucideIcons.alertCircle, color: AppColors.errorFor(isDark), size: 18),
                                         const SizedBox(width: 10),
                                         Expanded(
                                           child: Text(
                                             _errorMessage,
                                             style: TextStyle(
-                                              color: isDark ? const Color(0xFFFCA5A5) : const Color(0xFF991B1B),
+                                              color: AppColors.errorFor(isDark),
                                               fontSize: 12.5,
                                               fontWeight: FontWeight.w600,
                                             ),
@@ -538,7 +536,8 @@ class _ForceUpdateScreenState extends State<ForceUpdateScreen> {
                                         icon: const Icon(LucideIcons.x, size: 16),
                                         label: const Text('Cancel Download', style: TextStyle(fontWeight: FontWeight.w600)),
                                         style: TextButton.styleFrom(
-                                          foregroundColor: const Color(0xFFDC2626),
+                                          foregroundColor: AppColors.errorFor(isDark),
+                                          minimumSize: const Size(0, 44),
                                         ),
                                       ),
                                     ),
@@ -565,15 +564,15 @@ class _ForceUpdateScreenState extends State<ForceUpdateScreen> {
                                       padding: const EdgeInsets.all(12),
                                       margin: const EdgeInsets.only(bottom: 12),
                                       decoration: BoxDecoration(
-                                        color: const Color(0xFFDAA464).withValues(alpha: 0.12),
-                                        borderRadius: BorderRadius.circular(12),
+                                        color: AppColors.warningFor(isDark).withValues(alpha: 0.12),
+                                        borderRadius: BorderRadius.circular(14),
                                         border: Border.all(
-                                          color: const Color(0xFFDAA464).withValues(alpha: 0.4),
+                                          color: AppColors.warningFor(isDark).withValues(alpha: 0.38),
                                         ),
                                       ),
                                       child: Row(
                                         children: [
-                                          const Icon(LucideIcons.shieldAlert, color: Color(0xFFDAA464), size: 18),
+                                          Icon(LucideIcons.shieldAlert, color: AppColors.warningFor(isDark), size: 18),
                                           const SizedBox(width: 10),
                                           Expanded(
                                             child: Text(
@@ -581,7 +580,7 @@ class _ForceUpdateScreenState extends State<ForceUpdateScreen> {
                                               style: AppTypography.secondary(
                                                 fontSize: 12.5,
                                                 fontWeight: FontWeight.w500,
-                                                color: isDark ? Colors.white.withValues(alpha: 0.85) : const Color(0xFF4A5F55),
+                                                color: AppColors.secondaryText(isDark),
                                               ),
                                             ),
                                           ),
@@ -606,14 +605,16 @@ class _ForceUpdateScreenState extends State<ForceUpdateScreen> {
                                         child: Row(
                                           mainAxisAlignment: MainAxisAlignment.center,
                                           children: [
-                                            const Icon(LucideIcons.checkCircle2, color: Color(0xFF13A383), size: 16),
+                                            Icon(LucideIcons.checkCircle2, color: AppColors.successFor(isDark), size: 16),
                                             const SizedBox(width: 6),
-                                            Text(
-                                              'Local backup saved! Ready to update.',
-                                              style: AppTypography.status(
-                                                fontSize: 12.5,
-                                                fontWeight: FontWeight.w600,
-                                                color: const Color(0xFF13A383),
+                                            Flexible(
+                                              child: Text(
+                                                'Local backup saved! Ready to update.',
+                                                style: AppTypography.status(
+                                                  fontSize: 12.5,
+                                                  fontWeight: FontWeight.w600,
+                                                  color: AppColors.successFor(isDark),
+                                                ),
                                               ),
                                             ),
                                           ],
@@ -624,8 +625,8 @@ class _ForceUpdateScreenState extends State<ForceUpdateScreen> {
                                       icon: LucideIcons.rocket,
                                       gradient: const LinearGradient(
                                         colors: [
-                                          Color(0xFF13A383),
-                                          Color(0xFF0A6853),
+                                          Color(0xFF236652),
+                                          Color(0xFF164336),
                                         ],
                                       ),
                                       onPressed: _startUpdate,
@@ -639,6 +640,7 @@ class _ForceUpdateScreenState extends State<ForceUpdateScreen> {
                                     child: TextButton(
                                       onPressed: _skipUpdate,
                                       style: TextButton.styleFrom(
+                                        minimumSize: const Size(0, 44),
                                         padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
                                       ),
                                       child: Text(
@@ -646,7 +648,7 @@ class _ForceUpdateScreenState extends State<ForceUpdateScreen> {
                                         style: AppTypography.label(
                                           fontSize: 14,
                                           fontWeight: FontWeight.w600,
-                                          color: isDark ? Colors.white.withValues(alpha: 0.7) : const Color(0xFF4A5F55),
+                                          color: AppColors.secondaryText(isDark),
                                         ),
                                       ),
                                     ),
@@ -656,13 +658,14 @@ class _ForceUpdateScreenState extends State<ForceUpdateScreen> {
                                     Center(
                                       child: TextButton(
                                         onPressed: _openInBrowser,
+                                        style: TextButton.styleFrom(
+                                          minimumSize: const Size(0, 44),
+                                        ),
                                         child: Text(
                                           'Download via Browser instead',
                                           style: AppTypography.secondary(
                                             fontSize: 12.5,
-                                            color: isDark
-                                                ? const Color(0xFFDAA464).withValues(alpha: 0.85)
-                                                : const Color(0xFFAD752B),
+                                            color: AppColors.warningFor(isDark),
                                           ).copyWith(decoration: TextDecoration.underline),
                                         ),
                                       ),
@@ -696,18 +699,16 @@ class _ForceUpdateScreenState extends State<ForceUpdateScreen> {
             width: 32,
             height: 32,
             decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF07271E) : const Color(0xFFE1F2EB),
+              color: AppColors.accentFor(isDark).withValues(alpha: 0.12),
               borderRadius: BorderRadius.circular(10),
               border: Border.all(
-                color: isDark
-                    ? const Color(0xFF13A383).withValues(alpha: 0.35)
-                    : const Color(0xFF13A383).withValues(alpha: 0.40),
-                width: 1.2,
+                color: AppColors.accentFor(isDark).withValues(alpha: 0.30),
+                width: 1.0,
               ),
             ),
             child: Icon(
               LucideIcons.check,
-              color: isDark ? const Color(0xFF13A383) : const Color(0xFF0B6D55),
+              color: AppColors.accentFor(isDark),
               size: 16,
             ),
           ),
@@ -718,7 +719,7 @@ class _ForceUpdateScreenState extends State<ForceUpdateScreen> {
               style: AppTypography.body(
                 fontSize: 14,
                 fontWeight: FontWeight.w500,
-                color: isDark ? Colors.white.withValues(alpha: 0.88) : const Color(0xFF192A23),
+                color: AppColors.primaryText(isDark),
               ),
             ),
           ),
@@ -732,20 +733,16 @@ class _ForceUpdateScreenState extends State<ForceUpdateScreen> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF07241B) : Colors.white,
+        color: AppColors.cardSurface(isDark),
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
-          color: isDark
-              ? const Color(0xFF13A383).withValues(alpha: 0.4)
-              : const Color(0xFF13A383).withValues(alpha: 0.3),
-          width: 1.5,
+          color: AppColors.border(isDark),
+          width: 1.0,
         ),
         boxShadow: [
           BoxShadow(
-            color: isDark
-                ? const Color(0xFF13A383).withValues(alpha: 0.08)
-                : const Color(0xFF0A5844).withValues(alpha: 0.07),
-            blurRadius: 18,
+            color: AppColors.accentFor(isDark).withValues(alpha: isDark ? 0.08 : 0.06),
+            blurRadius: 16,
             offset: const Offset(0, 4),
           ),
         ],
@@ -755,26 +752,31 @@ class _ForceUpdateScreenState extends State<ForceUpdateScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Row(
-                children: [
-                  const SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2.2,
-                      valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF13A383)),
+              Expanded(
+                child: Row(
+                  children: [
+                    SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2.2,
+                        valueColor: AlwaysStoppedAnimation<Color>(AppColors.accentFor(isDark)),
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 10),
-                  Text(
-                    _downloadStatusText.isNotEmpty ? _downloadStatusText : 'Downloading...',
-                    style: AppTypography.secondary(
-                      fontWeight: FontWeight.w600,
-                      fontSize: 13,
-                      color: isDark ? Colors.white : const Color(0xFF142921),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        _downloadStatusText.isNotEmpty ? _downloadStatusText : 'Downloading...',
+                        style: AppTypography.secondary(
+                          fontWeight: FontWeight.w600,
+                          fontSize: 13,
+                          color: AppColors.primaryText(isDark),
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
               if (_downloadSpeedText.isNotEmpty)
                 Container(

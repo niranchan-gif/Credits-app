@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
-import '../utils/app_colors.dart';
+import 'glass_card.dart';
 
+/// Shared elevated Liquid Glass card container used across reports, settings,
+/// forms, and secondary ledger screens.
 class PremiumCard extends StatelessWidget {
   final Widget child;
   final EdgeInsetsGeometry? padding;
@@ -10,6 +12,7 @@ class PremiumCard extends StatelessWidget {
   final List<BoxShadow>? boxShadow;
   final Gradient? gradient;
   final Border? border;
+  final VoidCallback? onTap;
 
   const PremiumCard({
     super.key,
@@ -21,62 +24,23 @@ class PremiumCard extends StatelessWidget {
     this.boxShadow,
     this.gradient,
     this.border,
+    this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final cardTheme = theme.cardTheme;
-    final isDark = theme.brightness == Brightness.dark;
-    
-    final effectiveBorder = border ?? (cardTheme.shape is RoundedRectangleBorder &&
-            (cardTheme.shape as RoundedRectangleBorder).side != BorderSide.none
-        ? Border.fromBorderSide((cardTheme.shape as RoundedRectangleBorder).side)
-        : Border.all(
-            color: isDark ? AppColors.cardBorderDark : AppColors.cardBorderLight,
-            width: 1,
-          ));
-
-    final defaultShadow = isDark
-        ? [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.35),
-              blurRadius: 16,
-              offset: const Offset(0, 6),
-            ),
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.15),
-              blurRadius: 6,
-              offset: const Offset(0, 2),
-            ),
-          ]
-        : [
-            BoxShadow(
-              color: const Color(0xFF0F172A).withValues(alpha: 0.05),
-              blurRadius: 16,
-              offset: const Offset(0, 6),
-            ),
-            BoxShadow(
-              color: const Color(0xFF0F172A).withValues(alpha: 0.02),
-              blurRadius: 6,
-              offset: const Offset(0, 2),
-            ),
-          ];
-
-    return Container(
+    return GlassCard(
+      padding: padding ?? const EdgeInsets.all(20),
       margin: margin,
-      decoration: BoxDecoration(
-        color: gradient == null ? (color ?? cardTheme.color?.withValues(alpha: isDark ? 0.08 : 0.45) ?? (isDark ? Colors.black26 : Colors.white54)) : null,
-        gradient: gradient,
-        borderRadius: BorderRadius.circular(borderRadius ?? 20),
-        border: effectiveBorder,
-        boxShadow: boxShadow ?? defaultShadow,
-      ),
-      child: Padding(
-        padding: padding ?? const EdgeInsets.all(20),
-        child: child,
-      ),
+      borderRadius: borderRadius ?? 20.0,
+      blur: 14.0,
+      enableBlur: true,
+      color: color,
+      gradient: gradient,
+      border: border,
+      boxShadow: boxShadow,
+      onTap: onTap,
+      child: child,
     );
   }
 }
-

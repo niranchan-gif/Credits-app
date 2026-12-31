@@ -7,6 +7,7 @@ import '../providers/loan_provider.dart';
 import '../utils/fmt.dart';
 import '../utils/app_colors.dart';
 import '../utils/app_typography.dart';
+import '../widgets/app_ui.dart';
 import '../widgets/premium_card.dart';
 import '../services/google_drive_service.dart';
 import 'add_expense_dialog.dart';
@@ -57,12 +58,19 @@ class _OnHandCashScreenState extends State<OnHandCashScreen>
           controller: _tabController,
           isScrollable: true,
           tabAlignment: TabAlignment.start,
-          indicatorColor: AppColors.accent,
-          labelColor: AppColors.accent,
-          unselectedLabelColor:
-              Theme.of(context).colorScheme.onSurfaceVariant.withValues( alpha: 0.6),
-          labelStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-          unselectedLabelStyle: const TextStyle(fontSize: 13),
+          indicatorColor: AppColors.accentFor(Theme.of(context).brightness == Brightness.dark),
+          labelColor: AppColors.accentFor(Theme.of(context).brightness == Brightness.dark),
+          unselectedLabelColor: AppColors.secondaryText(Theme.of(context).brightness == Brightness.dark),
+          labelStyle: AppTypography.label(
+            color: AppColors.accentFor(Theme.of(context).brightness == Brightness.dark),
+            fontSize: 13.5,
+            fontWeight: FontWeight.w600,
+          ),
+          unselectedLabelStyle: AppTypography.label(
+            color: AppColors.secondaryText(Theme.of(context).brightness == Brightness.dark),
+            fontSize: 13.5,
+            fontWeight: FontWeight.w500,
+          ),
           tabs: const [
             Tab(text: 'Expense'),
             Tab(text: 'Expense History'),
@@ -213,31 +221,15 @@ class _ExpenseTab extends StatelessWidget {
             ),
 
             if (provider.expenses.isEmpty)
-              SliverPadding(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 100),
+              const SliverPadding(
+                padding: EdgeInsets.fromLTRB(20, 8, 20, 100),
                 sliver: SliverToBoxAdapter(
                   child: PremiumCard(
-                    padding: const EdgeInsets.all(32),
-                    child: Center(
-                      child: Column(
-                        children: [
-                          Icon(LucideIcons.receipt,
-                              size: 40,
-                              color: Theme.of(context)
-                                  .colorScheme
-                                  .onSurfaceVariant
-                                  .withValues( alpha: 0.2)),
-                          const SizedBox(height: 12),
-                          Text(
-                            'No expenses recorded yet',
-                            style: TextStyle(
-                                color: Theme.of(context)
-                                    .colorScheme
-                                    .onSurfaceVariant
-                                    .withValues( alpha: 0.6)),
-                          ),
-                        ],
-                      ),
+                    padding: EdgeInsets.all(24),
+                    child: AppEmptyState(
+                      icon: LucideIcons.receipt,
+                      title: 'No expenses recorded yet',
+                      subtitle: 'Tap Add Expense Entry above to record one.',
                     ),
                   ),
                 ),
@@ -498,29 +490,12 @@ class _ExpenseHistoryTabState extends State<_ExpenseHistoryTab> {
 
             // List
             if (expenses.isEmpty)
-              SliverFillRemaining(
+              const SliverFillRemaining(
                 hasScrollBody: false,
-                child: Center(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(LucideIcons.receipt,
-                          size: 48,
-                          color: Theme.of(context)
-                              .colorScheme
-                              .onSurfaceVariant
-                              .withValues( alpha: 0.2)),
-                      const SizedBox(height: 16),
-                      Text(
-                        'No expenses found',
-                        style: TextStyle(
-                            color: Theme.of(context)
-                                .colorScheme
-                                .onSurfaceVariant
-                                .withValues( alpha: 0.6)),
-                      ),
-                    ],
-                  ),
+                child: AppEmptyState(
+                  icon: LucideIcons.receipt,
+                  title: 'No expenses found',
+                  subtitle: 'Matching expense entries will appear here.',
                 ),
               )
             else
@@ -601,23 +576,20 @@ class _ExpenseHistoryTabState extends State<_ExpenseHistoryTab> {
                                       fontWeight: FontWeight.w600,
                                     ),
                                   ),
-                                  const SizedBox(height: 4),
+                                  const SizedBox(height: 2),
                                   ValueListenableBuilder<bool>(
                                     valueListenable: BackupFreshnessService.isReadOnlyMode,
                                     builder: (context, isReadOnly, _) {
                                       if (isReadOnly) return const SizedBox.shrink();
-                                      return GestureDetector(
-                                        onTap: () {
+                                      return AppIconAction(
+                                        icon: LucideIcons.trash2,
+                                        color: AppColors.errorFor(Theme.of(context).brightness == Brightness.dark).withValues(alpha: 0.8),
+                                        tooltip: 'Delete expense',
+                                        onPressed: () {
                                           if (e.id != null) {
                                             _deleteExpense(context, e.id!);
                                           }
                                         },
-                                        child: Icon(
-                                          LucideIcons.trash2,
-                                          size: 16,
-                                          color:
-                                              AppColors.error.withValues( alpha: 0.6),
-                                        ),
                                       );
                                     },
                                   ),
@@ -1109,29 +1081,12 @@ class _ServiceCostHistoryTabState extends State<_ServiceCostHistoryTab> {
 
             // List
             if (costs.isEmpty)
-              SliverFillRemaining(
+              const SliverFillRemaining(
                 hasScrollBody: false,
-                child: Center(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(LucideIcons.receipt,
-                          size: 48,
-                          color: Theme.of(context)
-                              .colorScheme
-                              .onSurfaceVariant
-                              .withValues( alpha: 0.2)),
-                      const SizedBox(height: 16),
-                      Text(
-                        'No service costs found',
-                        style: TextStyle(
-                            color: Theme.of(context)
-                                .colorScheme
-                                .onSurfaceVariant
-                                .withValues( alpha: 0.6)),
-                      ),
-                    ],
-                  ),
+                child: AppEmptyState(
+                  icon: LucideIcons.wrench,
+                  title: 'No service costs found',
+                  subtitle: 'Matching service cost entries will appear here.',
                 ),
               )
             else
@@ -1198,24 +1153,21 @@ class _ServiceCostHistoryTabState extends State<_ServiceCostHistoryTab> {
                                       fontWeight: FontWeight.w600,
                                     ),
                                   ),
-                                  const SizedBox(height: 4),
+                                  const SizedBox(height: 2),
                                   ValueListenableBuilder<bool>(
                                     valueListenable: BackupFreshnessService.isReadOnlyMode,
                                     builder: (context, isReadOnly, _) {
                                       if (isReadOnly) return const SizedBox.shrink();
-                                      return GestureDetector(
-                                        onTap: () {
+                                      return AppIconAction(
+                                        icon: LucideIcons.trash2,
+                                        color: AppColors.errorFor(Theme.of(context).brightness == Brightness.dark).withValues(alpha: 0.8),
+                                        tooltip: 'Delete service cost',
+                                        onPressed: () {
                                           if (sc.id != null) {
                                             _confirmDelete(
                                                 context, sc.id!, sc.amount);
                                           }
                                         },
-                                        child: Icon(
-                                          LucideIcons.trash2,
-                                          size: 16,
-                                          color: AppColors.error
-                                              .withValues( alpha: 0.6),
-                                        ),
                                       );
                                     },
                                   ),

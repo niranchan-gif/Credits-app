@@ -12,6 +12,7 @@ import '../utils/actions.dart';
 import '../utils/fmt.dart';
 import '../utils/app_colors.dart';
 import '../utils/app_typography.dart';
+import '../widgets/app_ui.dart';
 import '../widgets/glass_card.dart';
 import '../services/backup_freshness_service.dart';
 
@@ -19,7 +20,11 @@ class LoanDetailScreen extends StatefulWidget {
   final Borrower borrower;
   final Loan loan;
 
-  const LoanDetailScreen({super.key, required this.borrower, required this.loan});
+  const LoanDetailScreen({
+    super.key,
+    required this.borrower,
+    required this.loan,
+  });
 
   @override
   State<LoanDetailScreen> createState() => _LoanDetailScreenState();
@@ -69,7 +74,12 @@ class _LoanDetailScreenState extends State<LoanDetailScreen> {
       );
       showOpenFileSnackBar(messenger: messenger, path: path);
     } catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text('Export failed: $e'), backgroundColor: AppColors.error));
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text('Export failed: $e'),
+          backgroundColor: AppColors.error,
+        ),
+      );
     }
   }
 
@@ -83,97 +93,185 @@ class _LoanDetailScreenState extends State<LoanDetailScreen> {
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (ctx) {
-        return StatefulBuilder(builder: (ctx, setModalState) {
-          return Container(
-            decoration: BoxDecoration(color: Theme.of(context).colorScheme.surface, borderRadius: const BorderRadius.vertical(top: Radius.circular(32))),
-            padding: EdgeInsets.fromLTRB(24, 24, 24, MediaQuery.of(ctx).viewInsets.bottom + 24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        final isDark = Theme.of(ctx).brightness == Brightness.dark;
+        final accent = AppColors.accentFor(isDark);
+
+        return StatefulBuilder(
+          builder: (ctx, setModalState) {
+            return GlassModalSheet(
+              borderRadius: 28,
+              padding: EdgeInsets.fromLTRB(
+                20,
+                12,
+                20,
+                MediaQuery.of(ctx).viewInsets.bottom + 24,
+              ),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Add Payment', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.onSurface)),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                      decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary.withValues( alpha: 0.1), borderRadius: BorderRadius.circular(8)),
-                      child: Text(widget.borrower.displayBorrowerCode, style: TextStyle(fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary, fontSize: 12)),
+                    Center(
+                      child: Container(
+                        width: 36,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: AppColors.tertiaryText(isDark)
+                              .withValues(alpha: 0.35),
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            'Add Payment',
+                            style: AppTypography.screenTitle(
+                              color: AppColors.primaryText(isDark),
+                            ),
+                          ),
+                        ),
+                        AppStatusBadge(
+                          label: widget.borrower.displayBorrowerCode,
+                          color: accent,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 20),
+                    TextField(
+                      controller: amountCtrl,
+                      keyboardType: TextInputType.number,
+                      autofocus: true,
+                      decoration: const InputDecoration(
+                        labelText: 'Amount Paid (₹)',
+                        prefixIcon: Icon(LucideIcons.coins, size: 19),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    _buildDateTile(
+                      icon: LucideIcons.calendar,
+                      title: 'Payment Date',
+                      subtitle: DateFormat('dd MMMM yyyy').format(selectedDate),
+                      onTap: () async {
+                        final picked = await showDatePicker(
+                          context: context,
+                          initialDate: selectedDate,
+                          firstDate: DateTime(2000),
+                          lastDate: DateTime.now(),
+                          builder: (context, child) => Theme(
+                            data: Theme.of(context).copyWith(
+                              colorScheme: Theme.of(context)
+                                  .colorScheme
+                                  .copyWith(
+                                    primary: accent,
+                                    surface:
+                                        Theme.of(context).colorScheme.surface,
+                                  ),
+                            ),
+                            child: child!,
+                          ),
+                        );
+                        if (picked != null) {
+                          setModalState(() => selectedDate = picked);
+                        }
+                      },
+                    ),
+                    const SizedBox(height: 14),
+                    TextField(
+                      controller: notesCtrl,
+                      decoration: const InputDecoration(
+                        labelText: 'Notes (Optional)',
+                        prefixIcon: Icon(LucideIcons.stickyNote, size: 19),
+                      ),
+                    ),
+                    const SizedBox(height: 24),
+                    ElevatedButton(
+                      onPressed: () async {
+                        final amtStr = amountCtrl.text.trim();
+                        final parsed = double.tryParse(amtStr);
+                        if (amtStr.isEmpty || parsed == null || parsed <= 0) {
+                          return;
+                        }
+                        final payment = Payment(
+                          loanId: widget.loan.id ?? 0,
+                          amount: parsed,
+                          paymentDate: selectedDate,
+                          notes: notesCtrl.text.trim().isEmpty
+                              ? null
+                              : notesCtrl.text.trim(),
+                        );
+                        await context.read<LoanProvider>().addPayment(payment);
+                        if (ctx.mounted) {
+                          Navigator.pop(ctx);
+                        }
+                        if (mounted) {
+                          _loadData();
+                        }
+                      },
+                      child: const Text('Confirm Payment'),
                     ),
                   ],
                 ),
-                const SizedBox(height: 24),
-                TextField(
-                  controller: amountCtrl,
-                  keyboardType: TextInputType.number,
-                  autofocus: true,
-                  decoration: const InputDecoration(labelText: 'Amount Paid (₹)', prefixIcon: Icon(LucideIcons.coins)),
-                ),
-                const SizedBox(height: 16),
-                _buildListTile(
-                  icon: LucideIcons.calendar,
-                  title: 'Payment Date',
-                  subtitle: DateFormat('dd MMMM yyyy').format(selectedDate),
-                  onTap: () async {
-                    final picked = await showDatePicker(
-                      context: context,
-                      initialDate: selectedDate,
-                      firstDate: DateTime(2000),
-                      lastDate: DateTime.now(),
-                      builder: (context, child) => Theme(data: Theme.of(context).copyWith(colorScheme: Theme.of(context).colorScheme.copyWith(primary: AppColors.accent, surface: Theme.of(context).colorScheme.surface)), child: child!),
-                    );
-                    if (picked != null) setModalState(() => selectedDate = picked);
-                  },
-                ),
-                const SizedBox(height: 16),
-                TextField(
-                  controller: notesCtrl,
-                  decoration: const InputDecoration(labelText: 'Notes (Optional)', prefixIcon: Icon(LucideIcons.stickyNote)),
-                ),
-                const SizedBox(height: 32),
-                ElevatedButton(
-                  onPressed: () async {
-                    final amtStr = amountCtrl.text.trim();
-                    if (amtStr.isEmpty || double.tryParse(amtStr) == null) return;
-                    final payment = Payment(
-                      loanId: widget.loan.id ?? 0,
-                      amount: double.parse(amtStr),
-                      paymentDate: selectedDate,
-                      notes: notesCtrl.text.trim().isEmpty ? null : notesCtrl.text.trim(),
-                    );
-                    await context.read<LoanProvider>().addPayment(payment);
-                    if (context.mounted) {
-                      Navigator.pop(ctx);
-                      _loadData();
-                    }
-                  },
-                  child: const Text('Confirm Payment'),
-                ),
-              ],
-            ),
-          );
-        });
+              ),
+            );
+          },
+        );
       },
     );
   }
 
-  Widget _buildListTile({required IconData icon, required String title, required String subtitle, required VoidCallback onTap}) {
+  Widget _buildDateTile({
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    required VoidCallback onTap,
+  }) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(14),
       child: Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(color: Theme.of(context).colorScheme.surface.withValues( alpha: 0.1), borderRadius: BorderRadius.circular(16), border: Border.all(color: Theme.of(context).colorScheme.outline.withValues( alpha: 0.1))),
+        constraints: const BoxConstraints(minHeight: 56),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        decoration: BoxDecoration(
+          color: AppColors.insetSurface(isDark),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: AppColors.border(isDark)),
+        ),
         child: Row(
           children: [
-            Icon(icon, color: Theme.of(context).colorScheme.primary, size: 20),
-            const SizedBox(width: 16),
-            Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(title, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant.withValues( alpha: 0.6), fontSize: 11)),
-              Text(subtitle, style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.bold, fontSize: 14)),
-            ]),
-            const Spacer(),
-            Icon(LucideIcons.chevronRight, size: 16, color: Theme.of(context).colorScheme.onSurfaceVariant.withValues( alpha: 0.6)),
+            Icon(icon, color: AppColors.accentFor(isDark), size: 20),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: AppTypography.secondary(
+                      color: AppColors.secondaryText(isDark),
+                      fontSize: 12,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    style: AppTypography.borrowerName(
+                      color: AppColors.primaryText(isDark),
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Icon(
+              LucideIcons.chevronRight,
+              size: 16,
+              color: AppColors.secondaryText(isDark),
+            ),
           ],
         ),
       ),
@@ -182,6 +280,7 @@ class _LoanDetailScreenState extends State<LoanDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final loan = _loan;
     final totalDue = loan.totalDue();
     final balance = totalDue - _totalPaid;
@@ -215,14 +314,14 @@ class _LoanDetailScreenState extends State<LoanDetailScreen> {
         title: const Text('Loan Details'),
         actions: [
           _buildPopupMenu(),
-          const SizedBox(width: 8),
+          const SizedBox(width: 4),
         ],
       ),
       body: _loading
-          ? Center(child: CircularProgressIndicator(color: Theme.of(context).colorScheme.primary))
+          ? const AppLoadingState(message: 'Loading loan details...')
           : RefreshIndicator(
               onRefresh: _onRefresh,
-              color: Theme.of(context).colorScheme.primary,
+              color: AppColors.accentFor(isDark),
               backgroundColor: Theme.of(context).colorScheme.surface,
               child: CustomScrollView(
                 physics: const AlwaysScrollableScrollPhysics(),
@@ -231,41 +330,43 @@ class _LoanDetailScreenState extends State<LoanDetailScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        _buildLoanStatusCard(loan, totalDue, balance, progress, days, isClosed),
+                        _buildLoanStatusCard(
+                          loan,
+                          totalDue,
+                          balance,
+                          progress,
+                          days,
+                          isClosed,
+                        ),
                         Padding(
-                          padding: const EdgeInsets.fromLTRB(24, 12, 24, 16),
-                          child: Row(
-                            children: [
-                              Icon(LucideIcons.history, size: 18, color: Theme.of(context).colorScheme.onSurface),
-                              const SizedBox(width: 10),
-                              Text('Payment History', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: Theme.of(context).colorScheme.onSurface)),
-                              const Spacer(),
-                              Text('${_payments.length} entries', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant.withValues( alpha: 0.6), fontSize: 13)),
-                            ],
+                          padding: const EdgeInsets.fromLTRB(20, 14, 20, 12),
+                          child: AppSectionHeader(
+                            title: 'Payment History',
+                            padding: EdgeInsets.zero,
+                            trailing: AppStatusBadge(
+                              label: '${_payments.length} ${_payments.length == 1 ? 'entry' : 'entries'}',
+                              color: AppColors.accentFor(isDark),
+                            ),
                           ),
                         ),
                       ],
                     ),
                   ),
                   if (_payments.isEmpty)
-                    SliverToBoxAdapter(
+                    const SliverFillRemaining(
+                      hasScrollBody: false,
                       child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 48),
-                        child: Center(
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(LucideIcons.checkCircle, size: 48, color: Theme.of(context).colorScheme.onSurfaceVariant.withValues( alpha: 0.2)),
-                              const SizedBox(height: 16),
-                              Text('No payments recorded yet', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant.withValues( alpha: 0.6))),
-                            ],
-                          ),
+                        padding: EdgeInsets.only(bottom: 90),
+                        child: AppEmptyState(
+                          icon: LucideIcons.checkCircle,
+                          title: 'No payments recorded yet',
+                          subtitle: 'Tap Add Payment below to record an installment.',
                         ),
                       ),
                     )
                   else
                     SliverPadding(
-                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 100),
+                      padding: const EdgeInsets.fromLTRB(18, 0, 18, 104),
                       sliver: SliverList(
                         delegate: SliverChildBuilderDelegate(
                           (ctx, i) => _buildPaymentCard(_payments[i]),
@@ -284,9 +385,17 @@ class _LoanDetailScreenState extends State<LoanDetailScreen> {
         },
         child: FloatingActionButton.extended(
           backgroundColor: AppColors.accent,
-          foregroundColor: Theme.of(context).colorScheme.surface,
-          icon: const Icon(LucideIcons.plus),
-          label: const Text('Add Payment', style: TextStyle(fontWeight: FontWeight.bold)),
+          foregroundColor: Colors.white,
+          elevation: 3,
+          icon: const Icon(LucideIcons.plus, size: 20),
+          label: Text(
+            'Add Payment',
+            style: AppTypography.label(
+              color: Colors.white,
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
           onPressed: _showAddPaymentDialog,
         ),
       ),
@@ -294,23 +403,51 @@ class _LoanDetailScreenState extends State<LoanDetailScreen> {
   }
 
   Widget _buildPopupMenu() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return ValueListenableBuilder<bool>(
       valueListenable: BackupFreshnessService.isReadOnlyMode,
       builder: (context, isReadOnly, _) {
         return PopupMenuButton<String>(
+          tooltip: 'Loan options',
           icon: const Icon(LucideIcons.moreVertical),
           onSelected: (value) {
-            if (value == 'download') { _exportExcel(); }
-            else if (value == 'delete') {
+            if (value == 'download') {
+              _exportExcel();
+            } else if (value == 'delete') {
               if (isReadOnly) return;
               _confirmDelete(context);
             }
           },
           itemBuilder: (_) => [
-            const PopupMenuItem(value: 'download', child: Row(children: [Icon(LucideIcons.download, size: 18), SizedBox(width: 12), Text('Download Report')])),
+            const PopupMenuItem(
+              value: 'download',
+              child: Row(
+                children: [
+                  Icon(LucideIcons.download, size: 18),
+                  SizedBox(width: 12),
+                  Text('Download Report'),
+                ],
+              ),
+            ),
             if (!isReadOnly) ...[
               const PopupMenuDivider(),
-              const PopupMenuItem(value: 'delete', child: Row(children: [Icon(LucideIcons.trash2, size: 18, color: AppColors.error), SizedBox(width: 12), Text('Delete Loan', style: TextStyle(color: AppColors.error))])),
+              PopupMenuItem(
+                value: 'delete',
+                child: Row(
+                  children: [
+                    Icon(
+                      LucideIcons.trash2,
+                      size: 18,
+                      color: AppColors.errorFor(isDark),
+                    ),
+                    const SizedBox(width: 12),
+                    Text(
+                      'Delete Loan',
+                      style: TextStyle(color: AppColors.errorFor(isDark)),
+                    ),
+                  ],
+                ),
+              ),
             ],
           ],
         );
@@ -318,93 +455,136 @@ class _LoanDetailScreenState extends State<LoanDetailScreen> {
     );
   }
 
-  Widget _buildLoanStatusCard(Loan loan, double totalDue, double balance, double progress, int days, bool isClosed) {
+  Widget _buildLoanStatusCard(
+    Loan loan,
+    double totalDue,
+    double balance,
+    double progress,
+    int days,
+    bool isClosed,
+  ) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final statusColor = isClosed ? AppColors.success : (loan.status == 'active' ? AppColors.info : AppColors.success);
+    final statusColor = isClosed
+        ? AppColors.successFor(isDark)
+        : (loan.status == 'active'
+            ? AppColors.infoFor(isDark)
+            : AppColors.successFor(isDark));
+    final secondaryCol = AppColors.secondaryText(isDark);
 
     return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+      margin: const EdgeInsets.fromLTRB(18, 10, 18, 8),
       child: GlassCard(
-        borderRadius: 24,
-        blur: 15,
-        color: isDark ? Colors.white.withValues(alpha: 0.05) : Colors.white.withValues(alpha: 0.45),
-        border: Border.all(color: isDark ? Colors.white.withValues(alpha: 0.1) : AppColors.accent.withValues(alpha: 0.2)),
-        padding: const EdgeInsets.all(24),
+        borderRadius: 22,
+        blur: 14,
+        color: AppColors.cardSurface(isDark),
+        border: Border.all(color: AppColors.subtleBorder(isDark)),
+        padding: const EdgeInsets.all(20),
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      isClosed ? 'CLEARED' : loan.status.toUpperCase(),
-                      style: TextStyle(
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      AppStatusBadge(
+                        label: isClosed ? 'CLEARED' : loan.status.toUpperCase(),
                         color: statusColor,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 12,
-                        letterSpacing: 1.5,
+                        fontSize: 11.5,
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        isClosed ? 'Fully Paid' : 'Balance Due',
+                        style: AppTypography.secondary(
+                          color: secondaryCol,
+                          fontSize: 13,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerRight,
+                    child: Text(
+                      fmtINR(balance),
+                      style: AppTypography.amountHero(
+                        color: balance > 0
+                            ? AppColors.errorFor(isDark)
+                            : AppColors.successFor(isDark),
+                        fontSize: 29,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
-                    const SizedBox(height: 4),
-                    Text(
-                      isClosed ? 'Fully Paid' : 'Balance Due',
-                      style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12),
-                    ),
-                  ],
-                ),
-                Text(
-                  fmtINR(balance),
-                  style: AppTypography.amountHero(
-                    color: balance > 0 ? AppColors.error : AppColors.success,
-                    fontSize: 30,
-                    fontWeight: FontWeight.w700,
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 20),
+            Divider(color: AppColors.subtleBorder(isDark)),
+            const SizedBox(height: 16),
             Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 _miniStat('Principal', fmtINR(loan.loanAmount)),
                 _miniStat('Interest', fmtINR(loan.interestAmount)),
                 _miniStat('Paid', fmtINR(_totalPaid)),
               ],
             ),
-            const SizedBox(height: 24),
-            Stack(
-              children: [
-                Container(height: 8, decoration: BoxDecoration(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(4))),
-                AnimatedContainer(
-                  duration: const Duration(seconds: 1),
-                  height: 8,
-                  width: (MediaQuery.of(context).size.width - 88) * progress,
-                  decoration: BoxDecoration(gradient: AppColors.primaryGradient, borderRadius: BorderRadius.circular(4)),
+            const SizedBox(height: 20),
+            Container(
+              height: 8,
+              width: double.infinity,
+              decoration: BoxDecoration(
+                color: AppColors.insetSurface(isDark),
+                borderRadius: BorderRadius.circular(999),
+              ),
+              alignment: Alignment.centerLeft,
+              child: FractionallySizedBox(
+                widthFactor: progress.clamp(0.0, 1.0),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 500),
+                  curve: Curves.easeOutCubic,
+                  decoration: BoxDecoration(
+                    gradient: AppColors.primaryGradient,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
                 ),
-              ],
+              ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 10),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Expanded(
                   child: Text(
-                    isClosed ? 'Closed in $days ${days == 1 ? 'day' : 'days'}' : 'Active for $days ${days == 1 ? 'day' : 'days'}',
-                    style: TextStyle(
+                    isClosed
+                        ? 'Closed in $days ${days == 1 ? 'day' : 'days'}'
+                        : 'Active for $days ${days == 1 ? 'day' : 'days'}',
+                    style: AppTypography.secondary(
                       color: isClosed
-                          ? (isDark ? const Color(0xFF4ADE80) : const Color(0xFF16A34A))
-                          : Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
-                      fontWeight: isClosed ? FontWeight.w600 : FontWeight.normal,
-                      fontSize: 11,
+                          ? AppColors.successFor(isDark)
+                          : secondaryCol,
+                      fontWeight:
+                          isClosed ? FontWeight.w600 : FontWeight.w400,
+                      fontSize: 12.5,
                     ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
                 const SizedBox(width: 8),
-                Text('${(progress * 100).toStringAsFixed(0)}% Complete', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 11, fontWeight: FontWeight.bold)),
+                Text(
+                  '${(progress * 100).toStringAsFixed(0)}% Complete',
+                  style: AppTypography.status(
+                    color: AppColors.primaryText(isDark),
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
               ],
             ),
           ],
@@ -414,70 +594,114 @@ class _LoanDetailScreenState extends State<LoanDetailScreen> {
   }
 
   Widget _miniStat(String label, String value) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(label, style: AppTypography.secondary(color: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.7), fontSize: 12)),
-        const SizedBox(height: 4),
-        Text(value, style: AppTypography.amountList(color: Theme.of(context).colorScheme.onSurface, fontSize: 15, fontWeight: FontWeight.w600)),
-      ],
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Expanded(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: AppTypography.secondary(
+              color: AppColors.secondaryText(isDark),
+              fontSize: 12,
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          const SizedBox(height: 4),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              value,
+              style: AppTypography.amountList(
+                color: AppColors.primaryText(isDark),
+                fontSize: 15.5,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
   Widget _buildPaymentCard(Payment p) {
-        return Container(
-          margin: const EdgeInsets.only(bottom: 12),
-          child: GlassCard(
-            borderRadius: 20,
-            blur: 15,
-            color: Theme.of(context).brightness == Brightness.dark ? Colors.white.withValues(alpha: 0.05) : Colors.white.withValues(alpha: 0.45),
-            border: Border.all(color: Theme.of(context).brightness == Brightness.dark ? Colors.white.withValues(alpha: 0.1) : AppColors.accent.withValues(alpha: 0.2)),
-            padding: const EdgeInsets.all(16),
-            child: Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary.withValues( alpha: 0.1), borderRadius: BorderRadius.circular(12)),
-                  child: Icon(LucideIcons.arrowDown, color: Theme.of(context).colorScheme.primary, size: 20),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        fmtINR(p.amount),
-                        style: AppTypography.amountList(
-                          color: Theme.of(context).colorScheme.onSurface,
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      if (p.notes != null) Text(p.notes!, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant.withValues( alpha: 0.6), fontSize: 12), maxLines: 1, overflow: TextOverflow.ellipsis),
-                    ],
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final accent = AppColors.accentFor(isDark);
+    final secondaryCol = AppColors.secondaryText(isDark);
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      child: GlassCard(
+        blur: 10,
+        borderRadius: 18,
+        color: AppColors.cardSurface(isDark),
+        padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
+        child: Row(
+          children: [
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: accent.withValues(alpha: isDark ? 0.16 : 0.10),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Icon(LucideIcons.arrowDownLeft, color: accent, size: 19),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    fmtINR(p.amount),
+                    style: AppTypography.amountList(
+                      color: AppColors.primaryText(isDark),
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
-                ),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Text(DateFormat('dd MMM').format(p.paymentDate), style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12, fontWeight: FontWeight.w600)),
-                    const SizedBox(height: 4),
-                    ValueListenableBuilder<bool>(
-                      valueListenable: BackupFreshnessService.isReadOnlyMode,
-                      builder: (context, isReadOnly, _) {
-                        if (isReadOnly) return const SizedBox.shrink();
-                        return GestureDetector(
-                          onTap: () => _deletePayment(p),
-                          child: Icon(LucideIcons.trash2, size: 16, color: AppColors.error.withValues(alpha: 0.6)),
-                        );
-                      },
+                  const SizedBox(height: 2),
+                  Text(
+                    DateFormat('dd MMM yyyy').format(p.paymentDate),
+                    style: AppTypography.secondary(
+                      color: secondaryCol,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                  if (p.notes != null && p.notes!.isNotEmpty) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      p.notes!,
+                      style: AppTypography.secondary(
+                        color: AppColors.tertiaryText(isDark),
+                        fontSize: 12,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
                   ],
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
-        );
+            ValueListenableBuilder<bool>(
+              valueListenable: BackupFreshnessService.isReadOnlyMode,
+              builder: (context, isReadOnly, _) {
+                if (isReadOnly) return const SizedBox.shrink();
+                return AppIconAction(
+                  icon: LucideIcons.trash2,
+                  color: AppColors.errorFor(isDark).withValues(alpha: 0.8),
+                  tooltip: 'Delete payment',
+                  onPressed: () => _deletePayment(p),
+                );
+              },
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   Future<void> _deletePayment(Payment p) async {
@@ -485,15 +709,30 @@ class _LoanDetailScreenState extends State<LoanDetailScreen> {
       context: context,
       builder: (_) => AlertDialog(
         title: const Text('Delete Payment?'),
-        content: Text('Remove ${fmtINR(p.amount)} payment from ${DateFormat('dd MMM').format(p.paymentDate)}?'),
+        content: Text(
+          'Remove ${fmtINR(p.amount)} payment from ${DateFormat('dd MMM').format(p.paymentDate)}?',
+        ),
+        actionsOverflowButtonSpacing: 8,
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-          ElevatedButton(onPressed: () => Navigator.pop(context, true), style: ElevatedButton.styleFrom(backgroundColor: AppColors.error), child: const Text('Delete')),
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.error,
+              minimumSize: const Size(100, 44),
+            ),
+            child: const Text('Delete'),
+          ),
         ],
       ),
     );
     if (confirm == true && mounted) {
-      await context.read<LoanProvider>().deletePayment(p.id ?? 0, widget.loan.id ?? 0);
+      await context
+          .read<LoanProvider>()
+          .deletePayment(p.id ?? 0, widget.loan.id ?? 0);
       _loadData();
     }
   }
@@ -503,10 +742,23 @@ class _LoanDetailScreenState extends State<LoanDetailScreen> {
       context: context,
       builder: (_) => AlertDialog(
         title: const Text('Delete Loan?'),
-        content: const Text('Permanently delete this loan and all associated payments?'),
+        content: const Text(
+          'Permanently delete this loan and all associated payments?',
+        ),
+        actionsOverflowButtonSpacing: 8,
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-          ElevatedButton(onPressed: () => Navigator.pop(context, true), style: ElevatedButton.styleFrom(backgroundColor: AppColors.error), child: const Text('Delete')),
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.error,
+              minimumSize: const Size(100, 44),
+            ),
+            child: const Text('Delete'),
+          ),
         ],
       ),
     );
@@ -516,4 +768,3 @@ class _LoanDetailScreenState extends State<LoanDetailScreen> {
     }
   }
 }
-

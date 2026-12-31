@@ -20,7 +20,9 @@ import '../services/legacy_drive_backup_migration_service.dart';
 import '../database/db_helper.dart';
 import '../widgets/legacy_migration_dialog.dart';
 import '../utils/app_colors.dart';
+import '../utils/app_typography.dart';
 import '../utils/date_parser.dart';
+import '../widgets/app_ui.dart';
 import '../widgets/premium_card.dart';
 import '../widgets/progress_dialog.dart';
 import '../providers/loan_provider.dart';
@@ -1087,9 +1089,10 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final onSurface = Theme.of(context).colorScheme.onSurface;
-    final onSurfaceVariant = Theme.of(context).colorScheme.onSurfaceVariant;
-    
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final onSurface = AppColors.primaryText(isDark);
+    final onSurfaceVariant = AppColors.secondaryText(isDark);
+
     final isGlobalLoading = _isExporting || _isImporting || _isDriveLoading || _isDriveSyncing;
 
     return ValueListenableBuilder<bool>(
@@ -1099,54 +1102,48 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
           backgroundColor: Theme.of(context).scaffoldBackgroundColor,
           appBar: AppBar(
             title: const Text('Backup & Restore'),
-            leading: IconButton(
-              icon: const Icon(LucideIcons.arrowLeft),
-              onPressed: () => Navigator.pop(context),
-            ),
           ),
           body: Stack(
             children: [
               ListView(
-                padding: const EdgeInsets.fromLTRB(20, 16, 20, 100),
+                padding: const EdgeInsets.fromLTRB(18, 12, 18, 100),
                 children: [
                   if (isReadOnly || _areBackupsBlocked) ...[
                     Padding(
-                      padding: const EdgeInsets.only(bottom: 20),
+                      padding: const EdgeInsets.only(bottom: 18),
                       child: PremiumCard(
-                        color: isReadOnly ? AppColors.warning.withValues(alpha: 0.1) : AppColors.error.withValues(alpha: 0.1),
+                        color: (isReadOnly ? AppColors.warningFor(isDark) : AppColors.errorFor(isDark)).withValues(alpha: isDark ? 0.14 : 0.08),
                         border: Border.all(
-                          color: isReadOnly ? AppColors.warning.withValues(alpha: 0.3) : AppColors.error.withValues(alpha: 0.3),
+                          color: (isReadOnly ? AppColors.warningFor(isDark) : AppColors.errorFor(isDark)).withValues(alpha: 0.30),
                         ),
                         padding: const EdgeInsets.all(16),
                         child: Row(
                           children: [
                             Icon(
                               isReadOnly ? LucideIcons.wifiOff : LucideIcons.cloudOff,
-                              color: isReadOnly ? AppColors.warning : AppColors.error,
-                              size: 24,
+                              color: isReadOnly ? AppColors.warningFor(isDark) : AppColors.errorFor(isDark),
+                              size: 22,
                             ),
-                            const SizedBox(width: 16),
+                            const SizedBox(width: 14),
                             Expanded(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    isReadOnly ? "Read Only Mode" : "Backups Suspended",
-                                    style: TextStyle(
-                                      color: isReadOnly ? AppColors.warning : AppColors.error,
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 14,
+                                    isReadOnly ? 'Read Only Mode' : 'Backups Suspended',
+                                    style: AppTypography.borrowerName(
+                                      color: isReadOnly ? AppColors.warningFor(isDark) : AppColors.errorFor(isDark),
+                                      fontSize: 14.5,
                                     ),
                                   ),
                                   const SizedBox(height: 4),
                                   Text(
                                     isReadOnly
-                                        ? "Internet Required"
-                                        : "A newer backup is available. Please restore to continue.",
-                                    style: TextStyle(
-                                      color: onSurfaceVariant.withValues(alpha: 0.8),
-                                      fontSize: 12,
-                                      height: 1.4,
+                                        ? 'Internet Required'
+                                        : 'A newer backup is available. Please restore to continue.',
+                                    style: AppTypography.secondary(
+                                      color: onSurfaceVariant,
+                                      fontSize: 12.5,
                                     ),
                                   ),
                                 ],
@@ -1157,292 +1154,251 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
                       ),
                     ),
                   ],
-              // ==========================================
-              // 1. PREMIUM GOOGLE DRIVE BACKUP CARD
-              // ==========================================
-              Padding(
-                padding: const EdgeInsets.only(left: 4, bottom: 12),
-                child: Text('Cloud Backup', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: onSurfaceVariant)),
-              ),
-              PremiumCard(
-                padding: const EdgeInsets.all(20),
-                gradient: Theme.of(context).brightness == Brightness.dark
-                    ? AppColors.surfaceGradientDark
-                    : AppColors.surfaceGradient,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
+                  const AppSectionHeader(title: 'Cloud Backup'),
+                  const SizedBox(height: 10),
+                  PremiumCard(
+                    padding: const EdgeInsets.all(20),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Container(
-                          width: 48,
-                          height: 48,
-                          decoration: BoxDecoration(
-                            gradient: const LinearGradient(colors: [Color(0xFF4285F4), Color(0xFF34A853)]),
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                          child: const Icon(LucideIcons.cloud, color: Colors.white, size: 24),
+                        Row(
+                          children: [
+                            Container(
+                              width: 46,
+                              height: 46,
+                              decoration: BoxDecoration(
+                                gradient: const LinearGradient(colors: [Color(0xFF4285F4), Color(0xFF34A853)]),
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                              child: const Icon(LucideIcons.cloud, color: Colors.white, size: 22),
+                            ),
+                            const SizedBox(width: 14),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Backup',
+                                    style: AppTypography.sectionHeading(
+                                      color: onSurface,
+                                      fontSize: 17,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    _isDriveConnected && _driveEmail != null
+                                        ? _driveEmail!
+                                        : 'Not Connected',
+                                    style: AppTypography.secondary(
+                                      color: onSurfaceVariant,
+                                      fontSize: 12.5,
+                                    ),
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            AppStatusBadge(
+                              label: _isDriveConnected ? 'Connected' : 'Disconnected',
+                              color: _isDriveConnected
+                                  ? AppColors.successFor(isDark)
+                                  : AppColors.errorFor(isDark),
+                              fontSize: 11.5,
+                            ),
+                          ],
                         ),
-                        const SizedBox(width: 16),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                        const SizedBox(height: 16),
+                        Divider(height: 1, color: AppColors.subtleBorder(isDark)),
+                        const SizedBox(height: 16),
+
+                        if (_isDriveConnected) ...[
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              const Text('Backup', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
-                              const SizedBox(height: 2),
-                              Text(
-                                _isDriveConnected && _driveEmail != null
-                                    ? _driveEmail!
-                                    : 'Not Connected',
-                                style: TextStyle(color: onSurfaceVariant.withValues( alpha: 0.8), fontSize: 12),
-                                overflow: TextOverflow.ellipsis,
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text('Last Backup', style: AppTypography.secondary(fontSize: 12, color: onSurfaceVariant)),
+                                    const SizedBox(height: 3),
+                                    Text(_formatDate(_lastGDriveBackupDate), style: AppTypography.label(color: onSurface, fontSize: 13)),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.end,
+                                children: [
+                                  Text('Backup Size', style: AppTypography.secondary(fontSize: 12, color: onSurfaceVariant)),
+                                  const SizedBox(height: 3),
+                                  Text(_lastGDriveBackupSize ?? 'N/A', style: AppTypography.label(color: onSurface, fontSize: 13)),
+                                ],
                               ),
                             ],
                           ),
-                        ),
-                        _isDriveConnected
-                            ? Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                                decoration: BoxDecoration(
-                                  color: AppColors.success.withValues( alpha: 0.15),
-                                  borderRadius: BorderRadius.circular(8),
+                          const SizedBox(height: 12),
+                          Row(
+                            children: [
+                              Icon(LucideIcons.shieldCheck, size: 15, color: AppColors.successFor(isDark)),
+                              const SizedBox(width: 6),
+                              Expanded(
+                                child: Text(
+                                  _lastGDriveBackupHealth ?? 'Health: N/A',
+                                  style: AppTypography.secondary(fontSize: 12, color: onSurfaceVariant),
                                 ),
-                                child: const Text(
-                                  'Connected',
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.bold,
-                                    color: AppColors.success,
-                                  ),
-                                ),
-                              )
-                            : Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                                decoration: BoxDecoration(
-                                  color: AppColors.error.withValues( alpha: 0.15),
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                child: const Text(
-                                  'Not Connected',
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.bold,
-                                    color: AppColors.error,
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 18),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: ElevatedButton.icon(
+                                  onPressed: (isGlobalLoading || isReadOnly || _areBackupsBlocked) ? null : _triggerManualGDriveBackup,
+                                  icon: const Icon(LucideIcons.refreshCw, size: 16),
+                                  label: const Text('Backup Now'),
+                                  style: ElevatedButton.styleFrom(
+                                    minimumSize: const Size(0, 48),
+                                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
                                   ),
                                 ),
                               ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: OutlinedButton.icon(
+                                  onPressed: isGlobalLoading ? null : _initiateGDriveRestore,
+                                  icon: const Icon(LucideIcons.downloadCloud, size: 16),
+                                  label: const Text('Restore'),
+                                  style: OutlinedButton.styleFrom(
+                                    minimumSize: const Size(0, 48),
+                                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          Center(
+                            child: TextButton.icon(
+                              onPressed: isGlobalLoading ? null : _disconnectGoogleDrive,
+                              icon: const Icon(LucideIcons.logOut, size: 15),
+                              label: const Text('Disconnect'),
+                              style: TextButton.styleFrom(foregroundColor: AppColors.errorFor(isDark)),
+                            ),
+                          ),
+                        ] else ...[
+                          Text(
+                            'Backup data to cloud storage. Backups are encrypted for privacy.',
+                            style: AppTypography.secondary(fontSize: 13, color: onSurfaceVariant),
+                          ),
+                          const SizedBox(height: 18),
+                          SizedBox(
+                            width: double.infinity,
+                            child: ElevatedButton.icon(
+                              onPressed: isGlobalLoading ? null : _connectGoogleDrive,
+                              icon: const Icon(LucideIcons.logIn, size: 18),
+                              label: const Text('Connect'),
+                            ),
+                          ),
+                        ],
                       ],
                     ),
-                    const SizedBox(height: 16),
-                    const Divider(height: 1),
-                    const SizedBox(height: 16),
-                    
-                    if (_isDriveConnected) ...[
-                      // Cloud sync parameters
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text('Last Backup', style: TextStyle(fontSize: 12, color: onSurfaceVariant.withValues( alpha: 0.6))),
-                              const SizedBox(height: 2),
-                              Text(_formatDate(_lastGDriveBackupDate), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
-                            ],
+                  ),
+
+                  const SizedBox(height: 24),
+
+                  const AppSectionHeader(title: 'Local Master Report & Backup'),
+                  const SizedBox(height: 10),
+                  PremiumCard(
+                    padding: EdgeInsets.zero,
+                    child: Column(
+                      children: [
+                        ListTile(
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+                          leading: _isExporting
+                              ? SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.successFor(isDark)))
+                              : Icon(LucideIcons.fileSpreadsheet, color: AppColors.successFor(isDark)),
+                          title: Text('Export Report & Backup', style: AppTypography.borrowerName(color: onSurface, fontSize: 15)),
+                          subtitle: Text(
+                            'Generate human-readable Excel report & local backup.',
+                            style: AppTypography.secondary(color: onSurfaceVariant, fontSize: 12.5),
                           ),
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.end,
-                            children: [
-                              Text('Backup Size', style: TextStyle(fontSize: 12, color: onSurfaceVariant.withValues( alpha: 0.6))),
-                              const SizedBox(height: 2),
-                              Text(_lastGDriveBackupSize ?? 'N/A', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
-                            ],
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      Row(
-                        children: [
-                          const Icon(LucideIcons.shieldCheck, size: 14, color: AppColors.success),
-                           const SizedBox(width: 6),
-                          Expanded(
-                            child: Text(
-                              _lastGDriveBackupHealth ?? 'Health: N/A',
-                              style: const TextStyle(fontSize: 11, color: AppColors.textTertiary),
-                            ),
-                          ),
-                        ],
-                      ),
-                      
-                      // Settings are backed up and status is shown in indicator above
- 
-                      const SizedBox(height: 20),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: ElevatedButton.icon(
-                              onPressed: (isGlobalLoading || isReadOnly || _areBackupsBlocked) ? null : _triggerManualGDriveBackup,
-                              icon: const Icon(LucideIcons.refreshCw, size: 16),
-                              label: const Text('Backup Now'),
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: Theme.of(context).colorScheme.primary,
-                                foregroundColor: Theme.of(context).colorScheme.onPrimary,
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                                padding: const EdgeInsets.symmetric(vertical: 12),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: OutlinedButton.icon(
-                              onPressed: isGlobalLoading ? null : _initiateGDriveRestore,
-                              icon: const Icon(LucideIcons.downloadCloud, size: 16),
-                              label: const Text('Restore'),
-                              style: OutlinedButton.styleFrom(
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                                padding: const EdgeInsets.symmetric(vertical: 12),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      Center(
-                        child: TextButton.icon(
-                          onPressed: isGlobalLoading ? null : _disconnectGoogleDrive,
-                          icon: const Icon(LucideIcons.logOut, size: 14),
-                          label: const Text('Disconnect', style: TextStyle(fontSize: 12)),
-                          style: TextButton.styleFrom(foregroundColor: AppColors.error),
+                          trailing: _isExporting
+                              ? null
+                              : Icon(LucideIcons.chevronRight, size: 18, color: AppColors.tertiaryText(isDark)),
+                          onTap: (isGlobalLoading || isReadOnly || _areBackupsBlocked) ? null : _exportExcelBackup,
                         ),
-                      ),
-                    ] else ...[
-                      // Disconnected state
-                      Text(
-                        'Backup data to cloud storage. Backups are encrypted for privacy.',
-                        style: TextStyle(fontSize: 12, height: 1.5, color: onSurfaceVariant.withValues( alpha: 0.8)),
-                      ),
-                      const SizedBox(height: 20),
-                      SizedBox(
-                        width: double.infinity,
-                        child: ElevatedButton.icon(
-                          onPressed: isGlobalLoading ? null : _connectGoogleDrive,
-                          icon: const Icon(LucideIcons.logIn, size: 18),
-                          label: const Text('Connect', style: TextStyle(fontWeight: FontWeight.bold)),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: Theme.of(context).colorScheme.primary,
-                            foregroundColor: Theme.of(context).colorScheme.onPrimary,
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                            padding: const EdgeInsets.symmetric(vertical: 14),
+                        Divider(height: 1, color: AppColors.subtleBorder(isDark)),
+                        ListTile(
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+                          leading: _isImporting
+                              ? SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.infoFor(isDark)))
+                              : Icon(LucideIcons.uploadCloud, color: AppColors.infoFor(isDark)),
+                          title: Text('Import Backup', style: AppTypography.borrowerName(color: onSurface, fontSize: 15)),
+                          subtitle: Text(
+                            'Restore app data from Excel backup file.',
+                            style: AppTypography.secondary(color: onSurfaceVariant, fontSize: 12.5),
                           ),
+                          trailing: _isImporting
+                              ? null
+                              : Icon(LucideIcons.chevronRight, size: 18, color: AppColors.tertiaryText(isDark)),
+                          onTap: isGlobalLoading ? null : _pickAndImportExcel,
                         ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
- 
-              const SizedBox(height: 28),
- 
-              // ==========================================
-              // 2. EXCEL PORTABLE BACKUP CARD
-              // ==========================================
-              Padding(
-                padding: const EdgeInsets.only(left: 4, bottom: 12),
-                child: Text('Local Master Report & Backup', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: onSurfaceVariant)),
-              ),
-              PremiumCard(
-                padding: EdgeInsets.zero,
-                child: Column(
-                  children: [
-                    ListTile(
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                      leading: _isExporting
-                          ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.success))
-                          : const Icon(LucideIcons.fileSpreadsheet, color: AppColors.success),
-                      title: Text('Export Report & Backup', style: TextStyle(fontWeight: FontWeight.bold, color: onSurface)),
-                      subtitle: Text(
-                        'Generate human-readable Excel report & local backup.',
-                        style: TextStyle(color: onSurfaceVariant.withValues( alpha: 0.7), fontSize: 12),
-                      ),
-                      trailing: _isExporting
-                          ? null
-                          : Icon(LucideIcons.chevronRight, size: 18, color: onSurfaceVariant.withValues( alpha: 0.5)),
-                      onTap: (isGlobalLoading || isReadOnly || _areBackupsBlocked) ? null : _exportExcelBackup,
+                      ],
                     ),
-                    Divider(height: 1, color: Theme.of(context).dividerColor.withValues( alpha: 0.1)),
-                    ListTile(
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                      leading: _isImporting
-                          ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.info))
-                          : const Icon(LucideIcons.uploadCloud, color: AppColors.info),
-                      title: Text('Import Backup', style: TextStyle(fontWeight: FontWeight.bold, color: onSurface)),
-                      subtitle: Text(
-                        'Restore app data from Excel backup file.',
-                        style: TextStyle(color: onSurfaceVariant.withValues( alpha: 0.7), fontSize: 12),
+                  ),
+
+                  if (_lastExcelBackupDate != null) ...[
+                    const SizedBox(height: 10),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      child: Text(
+                        'Last Backup: ${_formatDate(_lastExcelBackupDate)}',
+                        style: AppTypography.secondary(fontSize: 12, color: AppColors.tertiaryText(isDark)),
                       ),
-                      trailing: _isImporting
-                          ? null
-                          : Icon(LucideIcons.chevronRight, size: 18, color: onSurfaceVariant.withValues( alpha: 0.5)),
-                      onTap: isGlobalLoading ? null : _pickAndImportExcel,
                     ),
                   ],
-                ),
-              ),
- 
-              if (_lastExcelBackupDate != null) ...[
-                const SizedBox(height: 8),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 6),
-                  child: Text(
-                    'Last Backup: ${_formatDate(_lastExcelBackupDate)}',
-                    style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant.withValues( alpha: 0.6)),
+
+                  const SizedBox(height: 24),
+
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 12),
+                    child: Center(
+                      child: Text(
+                        'All backups are encrypted and stored securely.',
+                        style: AppTypography.secondary(fontSize: 12, color: AppColors.tertiaryText(isDark)),
+                      ),
+                    ),
                   ),
-                ),
-              ],
- 
-              const SizedBox(height: 28),
- 
-              // ==========================================
-              // 3. SECURITY & PRIVACY NOTE
-              // ==========================================
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 12),
-                child: Center(
-                  child: Text(
-                    'All backups are encrypted and stored securely.',
-                    style: TextStyle(fontSize: 11, color: onSurfaceVariant.withValues(alpha: 0.5)),
-                  ),
-                ),
-              ),
                 ],
               ),
-          // Global loading spinner overlays
-          if (isGlobalLoading)
-            Container(
-              color: Colors.black.withValues( alpha: 0.25),
-              child: Center(
-                child: PremiumCard(
-                  padding: const EdgeInsets.all(24),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      CircularProgressIndicator(color: Theme.of(context).colorScheme.primary),
-                      const SizedBox(height: 16),
-                      Text(
-                        _isExporting
-                            ? 'Exporting...'
-                            : _isImporting
-                                ? 'Importing...'
-                                : _isDriveSyncing
-                                    ? 'Backing up...'
-                                    : 'Restoring...',
-                        style: const TextStyle(fontWeight: FontWeight.bold),
+              if (isGlobalLoading)
+                Container(
+                  color: Colors.black.withValues(alpha: 0.30),
+                  child: Center(
+                    child: PremiumCard(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          CircularProgressIndicator(color: AppColors.accentFor(isDark)),
+                          const SizedBox(height: 16),
+                          Text(
+                            _isExporting
+                                ? 'Exporting...'
+                                : _isImporting
+                                    ? 'Importing...'
+                                    : _isDriveSyncing
+                                        ? 'Backing up...'
+                                        : 'Restoring...',
+                            style: AppTypography.borrowerName(color: onSurface, fontSize: 15),
+                          ),
+                        ],
                       ),
-                    ],
+                    ),
                   ),
                 ),
-              ),
-            ),
             ],
           ),
         );

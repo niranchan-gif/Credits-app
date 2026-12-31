@@ -2,8 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../providers/loan_provider.dart';
+import '../utils/app_colors.dart';
 import '../utils/app_typography.dart';
 import '../utils/fmt.dart';
+import '../widgets/app_ui.dart';
+import '../widgets/premium_card.dart';
 
 class ExpenseHistoryScreen extends StatefulWidget {
   const ExpenseHistoryScreen({super.key});
@@ -26,65 +29,46 @@ class _ExpenseHistoryScreenState extends State<ExpenseHistoryScreen> {
           final totalExpenses = provider.totalExpenses;
 
           if (expenses.isEmpty) {
-            return Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(
-                  Icons.receipt_long,
-                  size: 64,
-                  color: Colors.grey[300],
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  'No expenses recorded',
-                  style: TextStyle(
-                    fontSize: 16,
-                    color: Colors.grey[600],
-                  ),
-                ),
-              ],
+            return const AppEmptyState(
+              icon: Icons.receipt_long,
+              title: 'No expenses recorded',
+              subtitle: 'Added expenses will appear in this list.',
             );
           }
 
           return Column(
             children: [
               // Summary card
-              Container(
-                margin: const EdgeInsets.all(16),
+              Padding(
                 padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.surface,
-                  borderRadius: BorderRadius.circular(14),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues( alpha: 0.06),
-                      blurRadius: 10,
-                      offset: const Offset(0, 4),
-                    )
-                  ],
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      'Total Expenses',
-                      style: TextStyle(
-                        fontSize: 14,
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        fmtINR(totalExpenses),
-                        style: AppTypography.amountCard(
-                          color: const Color(0xFFEF5350),
-                          fontSize: 20,
-                          fontWeight: FontWeight.w700,
+                child: PremiumCard(
+                  borderRadius: 16,
+                  padding: const EdgeInsets.all(16),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        'Total Expenses',
+                        style: AppTypography.label(
+                          fontSize: 14,
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
                         ),
                       ),
-                    ),
-                  ],
+                      Flexible(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            fmtINR(totalExpenses),
+                            style: AppTypography.amountCard(
+                              color: AppColors.errorFor(Theme.of(context).brightness == Brightness.dark),
+                              fontSize: 20,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
 
@@ -107,20 +91,11 @@ class _ExpenseHistoryScreenState extends State<ExpenseHistoryScreen> {
                     };
 
                     return Container(
-                      margin: const EdgeInsets.only(bottom: 12),
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: Theme.of(context).colorScheme.surface,
-                        borderRadius: BorderRadius.circular(12),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues( alpha: 0.04),
-                            blurRadius: 8,
-                            offset: const Offset(0, 2),
-                          )
-                        ],
-                      ),
-                      child: Row(
+                      margin: const EdgeInsets.only(bottom: 10),
+                      child: PremiumCard(
+                        borderRadius: 16,
+                        padding: const EdgeInsets.fromLTRB(12, 12, 6, 12),
+                        child: Row(
                         children: [
                           // Category icon
                           Container(
@@ -183,26 +158,24 @@ class _ExpenseHistoryScreenState extends State<ExpenseHistoryScreen> {
                             crossAxisAlignment: CrossAxisAlignment.end,
                             children: [
                               Text(
-                                '₹${expense.amount.toStringAsFixed(0)}',
+                                fmtINR(expense.amount),
                                 style: AppTypography.amountList(
-                                  color: const Color(0xFFEF5350),
-                                  fontSize: 14,
+                                  color: AppColors.errorFor(Theme.of(context).brightness == Brightness.dark),
+                                  fontSize: 14.5,
                                   fontWeight: FontWeight.w600,
                                 ),
                               ),
-                              const SizedBox(height: 6),
-                              GestureDetector(
-                                onTap: () =>
+                              AppIconAction(
+                                icon: Icons.delete_outline,
+                                color: AppColors.errorFor(Theme.of(context).brightness == Brightness.dark).withValues(alpha: 0.8),
+                                tooltip: 'Delete expense',
+                                onPressed: () =>
                                     _deleteExpense(context, expense.id!),
-                                child: const Icon(
-                                  Icons.delete_outline,
-                                  size: 18,
-                                  color: Colors.grey,
-                                ),
                               ),
                             ],
                           ),
                         ],
+                      ),
                       ),
                     );
                   },

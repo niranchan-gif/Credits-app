@@ -6,6 +6,7 @@ import '../database/db_helper.dart';
 import '../utils/app_colors.dart';
 import '../utils/app_typography.dart';
 import '../utils/fmt.dart';
+import '../widgets/app_ui.dart';
 import '../widgets/premium_card.dart';
 import '../widgets/app_keyboard/app_keyboard.dart';
 
@@ -74,7 +75,8 @@ class _CompletedLoansScreenState extends State<CompletedLoansScreen> {
         }
         if (queryNum != null) {
           final codeNum = int.tryParse(code);
-          final isExactCode = (codeNum != null && codeNum == queryNum) || code == q;
+          final isExactCode =
+              (codeNum != null && codeNum == queryNum) || code == q;
           if (isExactCode) return true;
           return name.contains(q);
         }
@@ -85,17 +87,21 @@ class _CompletedLoansScreenState extends State<CompletedLoansScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final accent = AppColors.accentFor(isDark);
+    final secondaryCol = AppColors.secondaryText(isDark);
+
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        title: const Text("Completed Loans"),
+        title: const Text('Completed Loans'),
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator(color: AppColors.accent))
+          ? const AppLoadingState(message: 'Loading completed loans...')
           : Column(
               children: [
                 Padding(
-                  padding: const EdgeInsets.all(16.0),
+                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
                   child: TextField(
                     controller: _searchCtrl,
                     focusNode: _searchFocusNode,
@@ -118,10 +124,11 @@ class _CompletedLoansScreenState extends State<CompletedLoansScreen> {
                     },
                     onChanged: _filter,
                     decoration: InputDecoration(
-                      hintText: "Search name or code...",
-                      prefixIcon: const Icon(LucideIcons.search, size: 20),
+                      hintText: 'Search name or code...',
+                      prefixIcon: const Icon(LucideIcons.search, size: 19),
                       suffixIcon: _query.isNotEmpty
                           ? IconButton(
+                              tooltip: 'Clear search',
                               icon: const Icon(LucideIcons.x, size: 16),
                               onPressed: () {
                                 _searchCtrl.clear();
@@ -134,39 +141,48 @@ class _CompletedLoansScreenState extends State<CompletedLoansScreen> {
                 ),
                 Expanded(
                   child: _filteredLoans.isEmpty
-                      ? Center(
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(LucideIcons.checkSquare, size: 64, color: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.2)),
-                              const SizedBox(height: 16),
-                              Text(
-                                _query.isEmpty ? "No completed loans found" : "No matching completed loans",
-                                style: TextStyle(
-                                  color: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
-                                  fontSize: 16,
-                                ),
-                              ),
-                            ],
-                          ),
+                      ? AppEmptyState(
+                          icon: LucideIcons.checkSquare,
+                          title: _query.isEmpty
+                              ? 'No completed loans'
+                              : 'No matching completed loans',
+                          subtitle: _query.isEmpty
+                              ? 'Settled loans will appear here.'
+                              : 'Try another borrower name or code.',
+                          actionLabel: _query.isNotEmpty ? 'Clear Search' : null,
+                          actionIcon: LucideIcons.x,
+                          onAction: _query.isNotEmpty
+                              ? () {
+                                  _searchCtrl.clear();
+                                  _filter('');
+                                }
+                              : null,
                         )
                       : ListView.builder(
-                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 40),
+                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 36),
                           itemCount: _filteredLoans.length,
                           itemBuilder: (context, index) {
                             final loan = _filteredLoans[index];
-                            final borrowerName = loan['borrower_name'] as String? ?? '';
-                            String borrowerCode = loan['borrower_code'] as String? ?? '';
+                            final borrowerName =
+                                loan['borrower_name'] as String? ?? '';
+                            String borrowerCode =
+                                loan['borrower_code'] as String? ?? '';
                             if (borrowerCode.contains('_del_')) {
                               borrowerCode = borrowerCode.split('_del_').first;
                             }
-                            final loanAmount = (loan['loan_amount'] as num?)?.toDouble() ?? 0.0;
-                            final interestAmount = (loan['interest_amount'] as num?)?.toDouble() ?? 0.0;
+                            final loanAmount =
+                                (loan['loan_amount'] as num?)?.toDouble() ??
+                                    0.0;
+                            final interestAmount =
+                                (loan['interest_amount'] as num?)?.toDouble() ??
+                                    0.0;
                             final totalLoan = loanAmount + interestAmount;
-                            
-                            final loanDateStr = loan['loan_date'] as String? ?? '';
-                            final endDateStr = loan['end_date'] as String? ?? '';
-                            
+
+                            final loanDateStr =
+                                loan['loan_date'] as String? ?? '';
+                            final endDateStr =
+                                loan['end_date'] as String? ?? '';
+
                             DateTime? loanDate;
                             DateTime? endDate;
                             try {
@@ -178,52 +194,55 @@ class _CompletedLoansScreenState extends State<CompletedLoansScreen> {
 
                             int? closedDurationDays;
                             if (loanDate != null && endDate != null) {
-                              final sDate = DateTime(loanDate.year, loanDate.month, loanDate.day);
-                              final eDate = DateTime(endDate.year, endDate.month, endDate.day);
-                              closedDurationDays = eDate.difference(sDate).inDays.clamp(0, 99999);
+                              final sDate = DateTime(
+                                loanDate.year,
+                                loanDate.month,
+                                loanDate.day,
+                              );
+                              final eDate = DateTime(
+                                endDate.year,
+                                endDate.month,
+                                endDate.day,
+                              );
+                              closedDurationDays =
+                                  eDate.difference(sDate).inDays.clamp(0, 99999);
                             }
 
                             final df = DateFormat('dd MMM yyyy');
 
                             return Container(
-                              margin: const EdgeInsets.only(bottom: 12),
+                              margin: const EdgeInsets.only(bottom: 10),
                               child: PremiumCard(
+                                borderRadius: 18,
                                 padding: const EdgeInsets.all(16),
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Row(
-                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.spaceBetween,
                                       children: [
                                         Expanded(
                                           child: Row(
                                             children: [
-                                              Container(
-                                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                                decoration: BoxDecoration(
-                                                  color: AppColors.accent.withValues(alpha: 0.1),
-                                                  borderRadius: BorderRadius.circular(8),
-                                                ),
-                                                child: Text(
-                                                  borrowerCode,
-                                                  style: const TextStyle(
-                                                    color: AppColors.accent,
-                                                    fontWeight: FontWeight.bold,
-                                                    fontSize: 12,
-                                                  ),
-                                                ),
+                                              AppStatusBadge(
+                                                label: borrowerCode,
+                                                color: accent,
                                               ),
-                                              const SizedBox(width: 12),
+                                              const SizedBox(width: 10),
                                               Expanded(
                                                 child: Text(
                                                   borrowerName,
-                                                  style: AppTypography.borrowerName(
-                                                    color: Theme.of(context).colorScheme.onSurface,
+                                                  style:
+                                                      AppTypography.borrowerName(
+                                                    color: AppColors.primaryText(
+                                                        isDark),
                                                     fontSize: 15.5,
                                                     fontWeight: FontWeight.w600,
                                                   ),
                                                   maxLines: 1,
-                                                  overflow: TextOverflow.ellipsis,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
                                                 ),
                                               ),
                                             ],
@@ -233,69 +252,85 @@ class _CompletedLoansScreenState extends State<CompletedLoansScreen> {
                                         Text(
                                           fmtINR(totalLoan),
                                           style: AppTypography.amountList(
-                                            color: Theme.of(context).colorScheme.onSurface,
+                                            color: AppColors.primaryText(isDark),
                                             fontSize: 15.5,
-                                            fontWeight: FontWeight.w600,
+                                            fontWeight: FontWeight.w700,
                                           ),
                                         ),
                                       ],
                                     ),
                                     const SizedBox(height: 12),
-                                    const Divider(height: 1),
+                                    Divider(
+                                      height: 1,
+                                      color: AppColors.subtleBorder(isDark),
+                                    ),
                                     const SizedBox(height: 12),
                                     Row(
-                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.spaceBetween,
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
                                       children: [
                                         Flexible(
                                           child: Column(
-                                            crossAxisAlignment: CrossAxisAlignment.start,
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
                                             children: [
                                               Text(
-                                                "Principal: ${fmtINR(loanAmount)}",
-                                                style: TextStyle(
-                                                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                                                  fontSize: 12,
+                                                'Principal: ${fmtINR(loanAmount)}',
+                                                style: AppTypography.secondary(
+                                                  color: secondaryCol,
+                                                  fontSize: 12.5,
+                                                ).copyWith(
+                                                  fontFeatures: AppTypography
+                                                      .tabularFeatures,
                                                 ),
                                               ),
+                                              const SizedBox(height: 2),
                                               Text(
-                                                "Interest: ${fmtINR(interestAmount)}",
-                                                style: TextStyle(
-                                                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                                                  fontSize: 12,
+                                                'Interest: ${fmtINR(interestAmount)}',
+                                                style: AppTypography.secondary(
+                                                  color: secondaryCol,
+                                                  fontSize: 12.5,
+                                                ).copyWith(
+                                                  fontFeatures: AppTypography
+                                                      .tabularFeatures,
                                                 ),
                                               ),
                                             ],
                                           ),
                                         ),
-                                        const SizedBox(width: 8),
+                                        const SizedBox(width: 10),
                                         Flexible(
                                           child: Column(
-                                            crossAxisAlignment: CrossAxisAlignment.end,
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.end,
                                             children: [
                                               if (loanDate != null)
                                                 Text(
-                                                  "Lent: ${df.format(loanDate)}",
-                                                  style: TextStyle(
-                                                    color: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
-                                                    fontSize: 11,
+                                                  'Lent: ${df.format(loanDate)}',
+                                                  style: AppTypography.secondary(
+                                                    color: secondaryCol,
+                                                    fontSize: 12,
                                                   ),
                                                 ),
                                               if (endDate != null) ...[
+                                                const SizedBox(height: 2),
                                                 Text(
-                                                  "Cleared: ${df.format(endDate)}",
-                                                  style: const TextStyle(
-                                                    color: AppColors.success,
-                                                    fontWeight: FontWeight.w600,
-                                                    fontSize: 11,
+                                                  'Cleared: ${df.format(endDate)}',
+                                                  style: AppTypography.status(
+                                                    color: AppColors.successFor(
+                                                        isDark),
+                                                    fontSize: 12,
                                                   ),
                                                 ),
                                                 if (closedDurationDays != null)
                                                   Text(
-                                                    "Closed in $closedDurationDays ${closedDurationDays == 1 ? 'day' : 'days'}",
-                                                    style: TextStyle(
-                                                      color: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
-                                                      fontSize: 10,
+                                                    'Closed in $closedDurationDays ${closedDurationDays == 1 ? 'day' : 'days'}',
+                                                    style:
+                                                        AppTypography.secondary(
+                                                      color: secondaryCol,
+                                                      fontSize: 11.5,
                                                     ),
                                                   ),
                                               ],

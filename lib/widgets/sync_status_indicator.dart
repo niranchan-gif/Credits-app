@@ -7,11 +7,13 @@ import '../utils/app_colors.dart';
 class SyncStatusIndicator extends StatelessWidget {
   final bool compact;
   final bool onEmeraldSurface;
+  final double compactSize;
 
   const SyncStatusIndicator({
     super.key,
     this.compact = false,
     this.onEmeraldSurface = false,
+    this.compactSize = 28.0,
   });
 
   @override
@@ -19,15 +21,13 @@ class SyncStatusIndicator extends StatelessWidget {
     return ValueListenableBuilder<SyncStatus>(
       valueListenable: AutoBackupManager.syncStatus,
       builder: (context, status, _) {
-        return GestureDetector(
-          onTap: () => _handleTap(context, status),
-          child: compact ? _buildCompact(context, status) : _buildFull(context, status),
-        );
+        return compact ? _buildCompact(context, status) : _buildFull(context, status);
       },
     );
   }
 
   Widget _buildCompact(BuildContext context, SyncStatus status) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final IconData icon;
     final Color iconColor;
     final Color bgColor;
@@ -37,84 +37,101 @@ class SyncStatusIndicator extends StatelessWidget {
     switch (status) {
       case SyncStatus.synced:
         icon = LucideIcons.cloudLightning;
-        iconColor = onEmeraldSurface ? Colors.white : AppColors.success;
+        iconColor = onEmeraldSurface ? Colors.white : AppColors.successFor(isDark);
         bgColor = onEmeraldSurface
             ? Colors.white.withValues(alpha: 0.18)
-            : AppColors.success.withValues(alpha: 0.1);
+            : AppColors.successFor(isDark).withValues(alpha: 0.12);
         borderColor = onEmeraldSurface
-            ? Colors.white.withValues(alpha: 0.30)
-            : Colors.transparent;
+            ? Colors.white.withValues(alpha: 0.28)
+            : AppColors.successFor(isDark).withValues(alpha: 0.22);
         tooltip = 'Google Drive Synced';
         break;
       case SyncStatus.syncing:
         icon = LucideIcons.refreshCw;
-        iconColor = onEmeraldSurface ? Colors.white : AppColors.accent;
+        iconColor = onEmeraldSurface ? Colors.white : AppColors.accentFor(isDark);
         bgColor = onEmeraldSurface
             ? Colors.white.withValues(alpha: 0.20)
-            : AppColors.accent.withValues(alpha: 0.1);
+            : AppColors.accentFor(isDark).withValues(alpha: 0.12);
         borderColor = onEmeraldSurface
             ? Colors.white.withValues(alpha: 0.34)
-            : Colors.transparent;
+            : AppColors.accentFor(isDark).withValues(alpha: 0.22);
         tooltip = 'Syncing...';
         break;
       case SyncStatus.waitingForInternet:
         icon = LucideIcons.wifiOff;
-        iconColor = onEmeraldSurface ? const Color(0xFFFDE68A) : AppColors.warning;
+        iconColor = onEmeraldSurface ? const Color(0xFFFDE68A) : AppColors.warningFor(isDark);
         bgColor = onEmeraldSurface
             ? const Color(0xFFF59E0B).withValues(alpha: 0.22)
-            : AppColors.warning.withValues(alpha: 0.1);
+            : AppColors.warningFor(isDark).withValues(alpha: 0.12);
         borderColor = onEmeraldSurface
             ? const Color(0xFFFDE68A).withValues(alpha: 0.40)
-            : Colors.transparent;
+            : AppColors.warningFor(isDark).withValues(alpha: 0.24);
         tooltip = 'Offline - Sync Pending';
         break;
       case SyncStatus.failed:
         icon = LucideIcons.alertTriangle;
-        iconColor = onEmeraldSurface ? const Color(0xFFFECACA) : AppColors.error;
+        iconColor = onEmeraldSurface ? const Color(0xFFFECACA) : AppColors.errorFor(isDark);
         bgColor = onEmeraldSurface
             ? const Color(0xFFEF4444).withValues(alpha: 0.22)
-            : AppColors.error.withValues(alpha: 0.1);
+            : AppColors.errorFor(isDark).withValues(alpha: 0.12);
         borderColor = onEmeraldSurface
             ? const Color(0xFFFECACA).withValues(alpha: 0.42)
-            : Colors.transparent;
+            : AppColors.errorFor(isDark).withValues(alpha: 0.24);
         tooltip = 'Sync Failed - Tap to retry';
         break;
       case SyncStatus.reconnect:
         icon = LucideIcons.key;
-        iconColor = onEmeraldSurface ? const Color(0xFFFECACA) : AppColors.error;
+        iconColor = onEmeraldSurface ? const Color(0xFFFECACA) : AppColors.errorFor(isDark);
         bgColor = onEmeraldSurface
             ? const Color(0xFFEF4444).withValues(alpha: 0.22)
-            : AppColors.error.withValues(alpha: 0.1);
+            : AppColors.errorFor(isDark).withValues(alpha: 0.12);
         borderColor = onEmeraldSurface
             ? const Color(0xFFFECACA).withValues(alpha: 0.42)
-            : Colors.transparent;
+            : AppColors.errorFor(isDark).withValues(alpha: 0.24);
         tooltip = 'Authentication Required';
         break;
     }
 
-    Widget iconWidget = Icon(icon, color: iconColor, size: 19);
+    final iconSize = (compactSize * 0.52).clamp(13.0, 20.0);
+    Widget iconWidget = Icon(icon, color: iconColor, size: iconSize);
 
     if (status == SyncStatus.syncing) {
-      iconWidget = _RotatingIcon(icon: icon, color: iconColor, size: 19);
+      iconWidget = _RotatingIcon(icon: icon, color: iconColor, size: iconSize);
     }
 
-    return Tooltip(
-      message: tooltip,
-      child: Container(
-        padding: EdgeInsets.all(onEmeraldSurface ? 9 : 8),
-        decoration: BoxDecoration(
-          color: bgColor,
-          shape: BoxShape.circle,
-          border: borderColor == Colors.transparent
-              ? null
-              : Border.all(color: borderColor, width: 1.0),
+    return Semantics(
+      button: true,
+      label: tooltip,
+      child: Tooltip(
+        message: tooltip,
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: () => _handleTap(context, status),
+            customBorder: const CircleBorder(),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+              child: Center(
+                child: Container(
+                  width: compactSize,
+                  height: compactSize,
+                  decoration: BoxDecoration(
+                    color: bgColor,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: borderColor, width: 1.0),
+                  ),
+                  child: Center(child: iconWidget),
+                ),
+              ),
+            ),
+          ),
         ),
-        child: iconWidget,
       ),
     );
   }
 
   Widget _buildFull(BuildContext context, SyncStatus status) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final IconData icon;
     final Color color;
     final String label;
@@ -122,27 +139,27 @@ class SyncStatusIndicator extends StatelessWidget {
     switch (status) {
       case SyncStatus.synced:
         icon = LucideIcons.checkCircle;
-        color = AppColors.success;
+        color = AppColors.successFor(isDark);
         label = 'Synced';
         break;
       case SyncStatus.syncing:
         icon = LucideIcons.refreshCw;
-        color = AppColors.accent;
+        color = AppColors.accentFor(isDark);
         label = 'Syncing...';
         break;
       case SyncStatus.waitingForInternet:
         icon = LucideIcons.wifiOff;
-        color = AppColors.warning;
+        color = AppColors.warningFor(isDark);
         label = 'Waiting for Internet';
         break;
       case SyncStatus.failed:
         icon = LucideIcons.alertTriangle;
-        color = AppColors.error;
+        color = AppColors.errorFor(isDark);
         label = 'Sync Failed';
         break;
       case SyncStatus.reconnect:
         icon = LucideIcons.key;
-        color = AppColors.error;
+        color = AppColors.errorFor(isDark);
         label = 'Reconnect Google Drive';
         break;
     }
@@ -153,27 +170,40 @@ class SyncStatusIndicator extends StatelessWidget {
       iconWidget = _RotatingIcon(icon: icon, color: color, size: 14);
     }
 
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(
-        color: color.withValues( alpha: 0.12),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: color.withValues( alpha: 0.25), width: 1),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          iconWidget,
-          const SizedBox(width: 8),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.bold,
-              color: color,
-            ),
+    return Semantics(
+      button: true,
+      label: label,
+      child: InkWell(
+        onTap: () => _handleTap(context, status),
+        borderRadius: BorderRadius.circular(999),
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 36),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          decoration: BoxDecoration(
+            color: color.withValues(alpha: isDark ? 0.16 : 0.10),
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(color: color.withValues(alpha: 0.25), width: 1),
           ),
-        ],
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              iconWidget,
+              const SizedBox(width: 7),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: color,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

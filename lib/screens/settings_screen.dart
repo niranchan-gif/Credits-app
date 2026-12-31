@@ -11,6 +11,8 @@ import '../services/backup_freshness_service.dart';
 import '../providers/theme_provider.dart';
 import '../providers/loan_provider.dart';
 import '../utils/app_colors.dart';
+import '../utils/app_typography.dart';
+import '../widgets/app_ui.dart';
 import '../widgets/premium_card.dart';
 import '../widgets/progress_dialog.dart';
 import '../database/db_helper.dart';
@@ -610,7 +612,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    if (_isLoading) return const Scaffold(body: Center(child: CircularProgressIndicator(color: AppColors.accent)));
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final bottomClearance = MediaQuery.of(context).padding.bottom + 104.0;
+    if (_isLoading) {
+      return const Scaffold(
+        body: AppLoadingState(message: 'Loading settings...'),
+      );
+    }
 
     return ValueListenableBuilder<bool>(
       valueListenable: BackupFreshnessService.isReadOnlyMode,
@@ -624,10 +632,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           ),
           body: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 10, 20, 100),
+            padding: EdgeInsets.fromLTRB(18, 10, 18, bottomClearance),
             children: [
-              _sectionLabel('Security'),
-              const SizedBox(height: 12),
+              const AppSectionHeader(title: 'Security'),
+              const SizedBox(height: 10),
               PremiumCard(
                 padding: EdgeInsets.zero,
                 child: Column(
@@ -640,7 +648,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       onChanged: isReadOnly ? null : _toggleLock,
                     ),
                     if (_isLockEnabled) ...[
-                      Divider(height: 1, color: Theme.of(context).dividerColor.withValues( alpha: 0.1)),
+                      Divider(height: 1, color: AppColors.subtleBorder(isDark)),
                       if (_hasBiometricHardware)
                         _buildSwitchTile(
                           icon: LucideIcons.fingerprint,
@@ -649,7 +657,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           value: _isBiometricEnabled,
                           onChanged: isReadOnly ? null : _toggleBiometric,
                         ),
-                      Divider(height: 1, color: Theme.of(context).dividerColor.withValues( alpha: 0.1)),
+                      Divider(height: 1, color: AppColors.subtleBorder(isDark)),
                       _buildListTile(
                         icon: LucideIcons.key,
                         title: 'Change PIN',
@@ -659,10 +667,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ],
                 ),
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 22),
 
-              _sectionLabel('Display'),
-              const SizedBox(height: 12),
+              const AppSectionHeader(title: 'Display'),
+              const SizedBox(height: 10),
               PremiumCard(
                 padding: EdgeInsets.zero,
                 child: Consumer<ThemeProvider>(
@@ -673,15 +681,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     value: theme.isDarkMode,
                     onChanged: isReadOnly ? null : (val) {
                       theme.toggleTheme(val);
-                      
                     },
                   ),
                 ),
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 22),
 
-              _sectionLabel('Preferences'),
-              const SizedBox(height: 12),
+              const AppSectionHeader(title: 'Preferences'),
+              const SizedBox(height: 10),
               PremiumCard(
                 padding: EdgeInsets.zero,
                 child: _buildSwitchTile(
@@ -692,122 +699,215 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   onChanged: isReadOnly ? null : _toggleNativeKeyboard,
                 ),
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 22),
 
-              _sectionLabel('Data & Backup'),
-              const SizedBox(height: 12),
+              const AppSectionHeader(title: 'Data & Backup'),
+              const SizedBox(height: 10),
               PremiumCard(
                 padding: EdgeInsets.zero,
                 child: Column(
                   children: [
                     ListTile(
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-                      leading: const Icon(LucideIcons.archive, color: AppColors.accent),
-                      title: Text('Backup & Restore', style: TextStyle(fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.onSurface)),
-                      subtitle: Text('Backup and restore options', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant.withValues( alpha: 0.7), fontSize: 12)),
-                      trailing: Icon(LucideIcons.chevronRight, size: 18, color: Theme.of(context).colorScheme.onSurfaceVariant.withValues( alpha: 0.5)),
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+                      leading: Icon(LucideIcons.archive, color: AppColors.accentFor(isDark)),
+                      title: Text(
+                        'Backup & Restore',
+                        style: AppTypography.borrowerName(
+                          color: AppColors.primaryText(isDark),
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      subtitle: Text(
+                        'Backup and restore options',
+                        style: AppTypography.secondary(
+                          color: AppColors.secondaryText(isDark),
+                          fontSize: 12.5,
+                        ),
+                      ),
+                      trailing: Icon(
+                        LucideIcons.chevronRight,
+                        size: 18,
+                        color: AppColors.tertiaryText(isDark),
+                      ),
                       onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const BackupRestoreScreen())),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 22),
 
               // ── Sign Out ────────────────────────────────────────────────
-              _sectionLabel('Account'),
-              const SizedBox(height: 12),
+              const AppSectionHeader(title: 'Account'),
+              const SizedBox(height: 10),
               PremiumCard(
                 padding: EdgeInsets.zero,
                 child: ListTile(
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
-                  leading: const Icon(LucideIcons.logOut, color: AppColors.error),
-                  title: const Text('Sign Out',
-                      style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.error)),
-                  subtitle: const Text('You will need to sign in again to access the app',
-                      style: TextStyle(fontSize: 12)),
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
+                  leading: Icon(LucideIcons.logOut, color: AppColors.errorFor(isDark)),
+                  title: Text(
+                    'Sign Out',
+                    style: AppTypography.borrowerName(
+                      color: AppColors.errorFor(isDark),
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  subtitle: Text(
+                    'You will need to sign in again to access the app',
+                    style: AppTypography.secondary(
+                      color: AppColors.secondaryText(isDark),
+                      fontSize: 12.5,
+                    ),
+                  ),
                   onTap: isReadOnly ? null : _confirmSignOut,
                 ),
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 22),
 
               if (_developerModeEnabled) ...[
-                _sectionLabel('Developer Tools'),
-                const SizedBox(height: 12),
+                const AppSectionHeader(title: 'Developer Tools'),
+                const SizedBox(height: 10),
                 PremiumCard(
                   padding: EdgeInsets.zero,
                   child: Column(
                     children: [
                       ListTile(
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 4),
                         leading: _isGenerating 
-                            ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.accent))
-                            : const Icon(LucideIcons.flaskConical, color: AppColors.accent),
-                        title: Text('Generate 500 Test Borrowers', style: TextStyle(fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.onSurface)),
+                            ? SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.accentFor(isDark)))
+                            : Icon(LucideIcons.flaskConical, color: AppColors.accentFor(isDark)),
+                        title: Text(
+                          'Generate 500 Test Borrowers',
+                          style: AppTypography.borrowerName(
+                            color: AppColors.primaryText(isDark),
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
                         onTap: (isReadOnly || _isGenerating) ? null : _generateTestBorrowers,
                       ),
-                      Divider(height: 1, color: Theme.of(context).dividerColor.withValues( alpha: 0.1)),
+                      Divider(height: 1, color: AppColors.subtleBorder(isDark)),
                       ListTile(
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
-                        leading: const Icon(LucideIcons.trash2, color: AppColors.error),
-                        title: const Text('Clear Local Database', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.error)),
-                        subtitle: const Text('Deletes all local records permanently', style: TextStyle(fontSize: 12)),
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 4),
+                        leading: Icon(LucideIcons.trash2, color: AppColors.errorFor(isDark)),
+                        title: Text(
+                          'Clear Local Database',
+                          style: AppTypography.borrowerName(
+                            color: AppColors.errorFor(isDark),
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        subtitle: Text(
+                          'Deletes all local records permanently',
+                          style: AppTypography.secondary(
+                            color: AppColors.secondaryText(isDark),
+                            fontSize: 12.5,
+                          ),
+                        ),
                         onTap: (isReadOnly || _isGenerating) ? null : () => _confirmClearLocalDatabase(context),
                       ),
-                      Divider(height: 1, color: Theme.of(context).dividerColor.withValues( alpha: 0.1)),
+                      Divider(height: 1, color: AppColors.subtleBorder(isDark)),
                       ListTile(
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
-                        leading: const Icon(LucideIcons.alertTriangle, color: AppColors.error),
-                        title: const Text('Factory Reset App', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.error)),
-                        subtitle: const Text('Wipes local DB and settings', style: TextStyle(fontSize: 12)),
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 4),
+                        leading: Icon(LucideIcons.alertTriangle, color: AppColors.errorFor(isDark)),
+                        title: Text(
+                          'Factory Reset App',
+                          style: AppTypography.borrowerName(
+                            color: AppColors.errorFor(isDark),
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        subtitle: Text(
+                          'Wipes local DB and settings',
+                          style: AppTypography.secondary(
+                            color: AppColors.secondaryText(isDark),
+                            fontSize: 12.5,
+                          ),
+                        ),
                         onTap: (isReadOnly || _isGenerating) ? null : () => _confirmFactoryReset(context),
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(height: 24),
+                const SizedBox(height: 22),
               ],
  
-          Center(
-            child: Text(
-              'Build No : $_buildNumber',
-              style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant.withValues( alpha: 0.6), fontSize: 12),
-            ),
+              Center(
+                child: Text(
+                  'Build No : $_buildNumber',
+                  style: AppTypography.secondary(
+                    color: AppColors.tertiaryText(isDark),
+                    fontSize: 12,
+                  ),
+                ),
+              ),
+            ],
           ),
-        ],
-      ),
-    );
+        );
       },
     );
   }
 
-  Widget _sectionLabel(String label) {
-    return Padding(
-      padding: const EdgeInsets.only(left: 4),
-      child: Text(label, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Theme.of(context).colorScheme.onSurfaceVariant)),
-    );
-  }
-
   Widget _buildSwitchTile({required IconData icon, required String title, required String subtitle, required bool value, required Function(bool)? onChanged}) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final accent = AppColors.accentFor(isDark);
     return ListTile(
-      contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
-      leading: Icon(icon, color: onChanged == null ? AppColors.accent.withValues(alpha: 0.5) : AppColors.accent),
-      title: Text(title, style: TextStyle(fontWeight: FontWeight.bold, color: onChanged == null ? Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.5) : Theme.of(context).colorScheme.onSurface)),
-      subtitle: Text(subtitle, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: onChanged == null ? 0.3 : 0.6), fontSize: 12)),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 4),
+      leading: Icon(icon, color: onChanged == null ? accent.withValues(alpha: 0.45) : accent),
+      title: Text(
+        title,
+        style: AppTypography.borrowerName(
+          color: onChanged == null
+              ? AppColors.primaryText(isDark).withValues(alpha: 0.45)
+              : AppColors.primaryText(isDark),
+          fontSize: 15,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+      subtitle: Text(
+        subtitle,
+        style: AppTypography.secondary(
+          color: onChanged == null
+              ? AppColors.secondaryText(isDark).withValues(alpha: 0.45)
+              : AppColors.secondaryText(isDark),
+          fontSize: 12.5,
+        ),
+      ),
       trailing: Switch.adaptive(
         value: value,
         onChanged: onChanged,
-        activeThumbColor: AppColors.accent,
+        activeThumbColor: accent,
       ),
     );
   }
 
   Widget _buildListTile({required IconData icon, required String title, required VoidCallback? onTap, Color? color}) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final disabled = onTap == null;
+    final effectiveColor = color ?? AppColors.accentFor(isDark);
     return ListTile(
-      contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
-      leading: Icon(icon, color: disabled ? (color ?? AppColors.accent).withValues(alpha: 0.5) : (color ?? AppColors.accent)),
-      title: Text(title, style: TextStyle(fontWeight: FontWeight.bold, color: disabled ? Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.5) : color)),
-      trailing: Icon(LucideIcons.chevronRight, size: 18, color: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: disabled ? 0.3 : 0.6)),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 4),
+      leading: Icon(icon, color: disabled ? effectiveColor.withValues(alpha: 0.45) : effectiveColor),
+      title: Text(
+        title,
+        style: AppTypography.borrowerName(
+          color: disabled
+              ? AppColors.primaryText(isDark).withValues(alpha: 0.45)
+              : (color ?? AppColors.primaryText(isDark)),
+          fontSize: 15,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+      trailing: Icon(
+        LucideIcons.chevronRight,
+        size: 18,
+        color: disabled
+            ? AppColors.tertiaryText(isDark).withValues(alpha: 0.4)
+            : AppColors.tertiaryText(isDark),
+      ),
       onTap: onTap,
     );
   }

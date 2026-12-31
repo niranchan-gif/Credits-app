@@ -90,7 +90,7 @@ class _AppLockWrapperState extends State<AppLockWrapper> with WidgetsBindingObse
       child: _isChecking
           ? const Scaffold(
               key: ValueKey('checking'),
-              backgroundColor: Color(0xFF1E3A5F),
+              backgroundColor: Colors.transparent,
             )
           : _isLocked
               ? AppLockScreen(

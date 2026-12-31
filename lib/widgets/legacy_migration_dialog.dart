@@ -35,20 +35,26 @@ class LegacyMigrationDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final bg = isDark ? AppColors.surfaceDark : AppColors.surface;
-    final textColor = isDark ? AppColors.textPrimaryDark : AppColors.textPrimary;
-    final subtextColor = isDark ? AppColors.textSecondaryDark : AppColors.textSecondary;
+    final bg = AppColors.cardSurface(isDark);
+    final textColor = AppColors.primaryText(isDark);
+    final subtextColor = AppColors.secondaryText(isDark);
 
     return AlertDialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(22),
+        side: BorderSide(color: AppColors.subtleBorder(isDark)),
+      ),
       backgroundColor: bg,
+      actionsOverflowButtonSpacing: 8,
       title: Row(
         children: [
-          const Icon(LucideIcons.cloudOff, color: AppColors.warning, size: 22),
+          Icon(LucideIcons.cloudOff, color: AppColors.warningFor(isDark), size: 22),
           const SizedBox(width: 10),
-          Text(
-            'Old Backup Found',
-            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: textColor),
+          Expanded(
+            child: Text(
+              'Old Backup Found',
+              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: textColor),
+            ),
           ),
         ],
       ),
@@ -89,6 +95,10 @@ class LegacyMigrationDialog extends StatelessWidget {
       actions: [
         TextButton(
           onPressed: onSkip,
+          style: TextButton.styleFrom(
+            minimumSize: const Size(0, 44),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          ),
           child: Text(
             'Skip for now',
             style: TextStyle(color: subtextColor, fontSize: 13),
@@ -99,9 +109,10 @@ class LegacyMigrationDialog extends StatelessWidget {
           icon: const Icon(LucideIcons.folderOpen, size: 16),
           label: const Text('Import Backup File'),
           style: ElevatedButton.styleFrom(
-            backgroundColor: AppColors.accent,
+            backgroundColor: AppColors.accentFor(isDark),
             foregroundColor: Colors.white,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            minimumSize: const Size(0, 44),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
           ),
         ),

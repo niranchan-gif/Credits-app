@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
@@ -10,22 +12,42 @@ import '../models/payment.dart';
 import '../utils/fmt.dart';
 import '../utils/app_colors.dart';
 import '../utils/app_typography.dart';
+import '../widgets/app_ui.dart';
 import '../widgets/glass_card.dart';
 import '../widgets/sliding_glass_pill_bar.dart';
 import '../widgets/sync_status_indicator.dart';
 import 'borrower_loans_screen.dart';
 import '../services/backup_freshness_service.dart';
+import '../services/my_cash_service.dart';
 import '../widgets/app_keyboard/app_keyboard.dart';
+import '../widgets/my_cash_sheets.dart';
+
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key});
+  final bool handleBackInternally;
+  final MyCashService? myCashService;
+
+  const HomeScreen({
+    super.key,
+    this.handleBackInternally = true,
+    this.myCashService,
+  });
 
   @override
-  State<HomeScreen> createState() => _HomeScreenState();
+  State<HomeScreen> createState() => HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> {
+class HomeScreenState extends State<HomeScreen>
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   int _tab = 0;
   bool _isSearchOpen = false;
+  late final MyCashService _myCash;
+  LoanProvider? _providerRef;
+  late final AnimationController _searchAnimController;
+  late final Animation<double> _searchExpandAnim;
+  late final Animation<double> _searchFadeAnim;
+  late final Animation<Offset> _searchSlideAnim;
+  late final Animation<double> _heroCollapseAnim;
+  late final Animation<double> _heroFadeAnim;
   final _searchCtrl = TextEditingController();
   final _searchFocusNode = FocusNode();
   final _searchFilterCtrl = TextEditingController();
@@ -37,10 +59,77 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _myCash = widget.myCashService ?? MyCashService.instance;
+    _myCash.initialize();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _providerRef = context.read<LoanProvider>();
+      _providerRef?.addListener(_onLoanProviderChanged);
+    });
+    _searchAnimController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 280),
+      reverseDuration: const Duration(milliseconds: 240),
+    )..addStatusListener(_handleSearchAnimStatus);
+    _searchExpandAnim = CurvedAnimation(
+      parent: _searchAnimController,
+      curve: Curves.easeOutCubic,
+      reverseCurve: Curves.easeInCubic,
+    );
+    _searchFadeAnim = CurvedAnimation(
+      parent: _searchAnimController,
+      curve: const Interval(0.15, 1.0, curve: Curves.easeOut),
+      reverseCurve: const Interval(0.0, 0.70, curve: Curves.easeIn),
+    );
+    _searchSlideAnim = Tween<Offset>(
+      begin: const Offset(0, -0.08),
+      end: Offset.zero,
+    ).animate(_searchExpandAnim);
+    _heroCollapseAnim = ReverseAnimation(
+      CurvedAnimation(
+        parent: _searchAnimController,
+        curve: Curves.easeOutCubic,
+        reverseCurve: Curves.easeInCubic,
+      ),
+    );
+    _heroFadeAnim = ReverseAnimation(
+      CurvedAnimation(
+        parent: _searchAnimController,
+        curve: const Interval(0.0, 0.70, curve: Curves.easeOut),
+        reverseCurve: const Interval(0.20, 1.0, curve: Curves.easeIn),
+      ),
+    );
+  }
+
+  void _handleSearchAnimStatus(AnimationStatus status) {
+    if ((status == AnimationStatus.dismissed ||
+            status == AnimationStatus.completed) &&
+        mounted) {
+      setState(() {});
+    }
+  }
+
+  void _onLoanProviderChanged() {
+    if (mounted) {
+      _myCash.refreshDailyTotals();
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _myCash.checkDateRollover();
+    }
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _providerRef?.removeListener(_onLoanProviderChanged);
+    _myCash.stopMidnightTimer();
+    _searchAnimController.removeStatusListener(_handleSearchAnimStatus);
+    _searchAnimController.dispose();
     _searchCtrl.dispose();
     _searchFocusNode.dispose();
     _searchFilterCtrl.dispose();
@@ -48,173 +137,298 @@ class _HomeScreenState extends State<HomeScreen> {
     super.dispose();
   }
 
+  /// Closes the search bar if open. Returns true when it handled the back event.
+  bool closeSearchIfOpen() {
+    if (!_isSearchOpen) return false;
+    _closeSearch();
+    return true;
+  }
 
+  void _openSearch() {
+    if (_isSearchOpen) return;
+    setState(() => _isSearchOpen = true);
+    _searchAnimController.forward();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_isSearchOpen) return;
+      if (AppKeyboardController.instance.useNativeKeyboard) {
+        _searchFocusNode.requestFocus();
+      } else {
+        AppKeyboardController.instance.attach(
+          controller: _searchCtrl,
+          focusNode: _searchFocusNode,
+          type: AppKeyboardType.text,
+          action: AppKeyboardAction.search,
+          label: 'Search Borrowers',
+          onChanged: (v) => setState(() => _query = v),
+        );
+      }
+    });
+  }
+
+  void _closeSearch() {
+    if (!_isSearchOpen) return;
+    _searchCtrl.clear();
+    _searchFocusNode.unfocus();
+    AppKeyboardController.instance.hide();
+    setState(() {
+      _query = '';
+      _isSearchOpen = false;
+    });
+    _searchAnimController.reverse();
+  }
+
+  void _toggleSearch() {
+    if (_isSearchOpen) {
+      _closeSearch();
+    } else {
+      _openSearch();
+    }
+  }
+
+  void _clearAllFilters() {
+    setState(() {
+      _selectedAddress = null;
+      _filter10PlusDays = false;
+      _query = '';
+      _searchCtrl.clear();
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final media = MediaQuery.of(context);
+    final textScale = media.textScaler.scale(1.0);
+    final horizontalPad = media.size.width < 360 ? 14.0 : 16.0;
+    final bottomClearance = media.padding.bottom +
+        104.0 +
+        ((textScale - 1.0).clamp(0.0, 0.8) * 20.0);
+
+    final scaffold = Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      body: Consumer<LoanProvider>(
-        builder: (context, provider, _) {
-          final todayCollection = provider.todayCollection;
-
-          final collectList = provider.collectBorrowers;
-          final paidList = provider.paidBorrowers;
-          final completedList = provider.closedBorrowers;
-          final dummyList = provider.dummyBorrowers;
-
-          // Extract all unique non-empty addresses
-          final allAddresses = provider.borrowers
-              .map((b) => b.address?.trim())
-              .where((a) => a != null && a.isNotEmpty)
-              .cast<String>()
-              .toSet()
-              .toList()
-            ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
-
-          // Count borrowers per address
-          final Map<String, int> addressCounts = {};
-          for (final b in provider.borrowers) {
-            final addr = b.address?.trim();
-            if (addr != null && addr.isNotEmpty) {
-              addressCounts[addr] = (addressCounts[addr] ?? 0) + 1;
-            }
-          }
-
-          bool matchesFilter(Borrower b) {
-            if (_selectedAddress != null && _selectedAddress!.isNotEmpty) {
-              final addr = (b.address ?? '').trim().toLowerCase();
-              if (addr != _selectedAddress!.trim().toLowerCase()) {
-                return false;
-              }
-            }
-
-            if (_filter10PlusDays) {
-              if ((b.daysSinceLastPayment ?? 0) < 10) {
-                return false;
-              }
-            }
-
-            final q = _query.trim().toLowerCase();
-            if (q.isEmpty) return true;
-
-            final code = b.borrowerCode.toLowerCase();
-            final displayCode = b.displayBorrowerCode.toLowerCase();
-            final name = b.name.toLowerCase();
-            final address = (b.address ?? '').toLowerCase();
-            final phone = b.phone.toLowerCase();
-
-            final queryNum = int.tryParse(q);
-            if (queryNum != null) {
-              final codeNum = int.tryParse(displayCode) ?? int.tryParse(code);
-              final isExactCodeMatch = (codeNum != null && codeNum == queryNum) ||
-                  displayCode == q ||
-                  code == q;
-              if (isExactCodeMatch) return true;
-
-              if (q.length >= 5 && phone.contains(q)) return true;
-              return name.contains(q);
-            }
-
-            return code.contains(q) ||
-                displayCode.contains(q) ||
-                name.contains(q) ||
-                address.contains(q) ||
-                phone.contains(q);
-          }
-
-          final matchingCollect = collectList.where(matchesFilter).toList();
-          final matchingPaid = paidList.where(matchesFilter).toList();
-          final matchingClosed = completedList.where(matchesFilter).toList();
-          final matchingDummy = dummyList.where(matchesFilter).toList();
-
-          final tabMatches = [
-            _collectSafe(matchingCollect),
-            _collectSafe(matchingPaid),
-            _collectSafe(matchingClosed),
-            _collectSafe(matchingDummy)
-          ][_tab];
-
-          List<Borrower> items;
-          bool isCrossTab = false;
-          String? crossTabMessage;
-
-          if (_query.trim().isNotEmpty && tabMatches.isEmpty) {
-            final allMatches = provider.borrowers
-                .where((b) => !b.isDeleted && matchesFilter(b))
-                .toList();
-            if (allMatches.isNotEmpty) {
-              items = allMatches;
-              isCrossTab = true;
-              final tabNames = ['Collect', 'Paid', 'Closed', 'Inactive'];
-              final otherTabsWithMatches = <String>[];
-              if (matchingCollect.isNotEmpty) otherTabsWithMatches.add('Collect (${matchingCollect.length})');
-              if (matchingPaid.isNotEmpty) otherTabsWithMatches.add('Paid (${matchingPaid.length})');
-              if (matchingClosed.isNotEmpty) otherTabsWithMatches.add('Closed (${matchingClosed.length})');
-              if (matchingDummy.isNotEmpty) otherTabsWithMatches.add('Inactive (${matchingDummy.length})');
-              crossTabMessage = 'No results in ${tabNames[_tab]}. Found: ${otherTabsWithMatches.join(', ')}';
-            } else {
-              items = [];
-            }
-          } else {
-            items = tabMatches;
-          }
-
-          final bottomClearance = MediaQuery.of(context).padding.bottom + 156.0;
-
-          return Consumer<LoanProvider>(
-            key: ValueKey<int>(_tab),
+      body: Stack(
+        children: [
+          Positioned.fill(
+            child: IgnorePointer(
+              child: AnimatedBuilder(
+                animation: _searchExpandAnim,
+                builder: (context, _) {
+                  final value = _searchExpandAnim.value;
+                  if (value <= 0) return const SizedBox.shrink();
+                  final target =
+                      isDark ? AppColors.backgroundDark : Colors.white;
+                  return ColoredBox(
+                    color: target.withValues(alpha: value),
+                  );
+                },
+              ),
+            ),
+          ),
+          Consumer<LoanProvider>(
             builder: (context, provider, _) {
-                return RefreshIndicator(
-                  color: AppColors.accent,
-                  backgroundColor: Theme.of(context).colorScheme.surface,
-                  onRefresh: () async {
-                    await BackupFreshnessService().checkFreshness();
-                    await provider.loadBorrowers();
-                  },
-                  child: MediaQuery.removePadding(
-                    context: context,
-                    removeTop: true,
-                    child: CustomScrollView(
-                      slivers: [
-                        SliverToBoxAdapter(
-                          child: _buildHeader(
-                            todayCollection,
-                            allAddresses,
-                            addressCounts,
-                            provider,
-                          ),
+              final todayCollection = provider.todayCollection;
+
+              final collectList = provider.collectBorrowers;
+              final paidList = provider.paidBorrowers;
+              final completedList = provider.closedBorrowers;
+              final dummyList = provider.dummyBorrowers;
+
+              // Extract all unique non-empty addresses
+              final allAddresses = provider.borrowers
+                  .map((b) => b.address?.trim())
+                  .where((a) => a != null && a.isNotEmpty)
+                  .cast<String>()
+                  .toSet()
+                  .toList()
+                ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+
+              // Count borrowers per address
+              final Map<String, int> addressCounts = {};
+              for (final b in provider.borrowers) {
+                final addr = b.address?.trim();
+                if (addr != null && addr.isNotEmpty) {
+                  addressCounts[addr] = (addressCounts[addr] ?? 0) + 1;
+                }
+              }
+
+              bool matchesFilter(Borrower b) {
+                if (_selectedAddress != null && _selectedAddress!.isNotEmpty) {
+                  final addr = (b.address ?? '').trim().toLowerCase();
+                  if (addr != _selectedAddress!.trim().toLowerCase()) {
+                    return false;
+                  }
+                }
+
+                if (_filter10PlusDays) {
+                  if ((b.daysSinceLastPayment ?? 0) < 10) {
+                    return false;
+                  }
+                }
+
+                final q = _query.trim().toLowerCase();
+                if (q.isEmpty) return true;
+
+                final code = b.borrowerCode.toLowerCase();
+                final displayCode = b.displayBorrowerCode.toLowerCase();
+                final name = b.name.toLowerCase();
+                final address = (b.address ?? '').toLowerCase();
+                final phone = b.phone.toLowerCase();
+
+                final queryNum = int.tryParse(q);
+                if (queryNum != null) {
+                  final codeNum =
+                      int.tryParse(displayCode) ?? int.tryParse(code);
+                  final isExactCodeMatch =
+                      (codeNum != null && codeNum == queryNum) ||
+                          displayCode == q ||
+                          code == q;
+                  if (isExactCodeMatch) return true;
+
+                  if (q.length >= 5 && phone.contains(q)) return true;
+                  return name.contains(q);
+                }
+
+                return code.contains(q) ||
+                    displayCode.contains(q) ||
+                    name.contains(q) ||
+                    address.contains(q) ||
+                    phone.contains(q);
+              }
+
+              final matchingCollect = collectList.where(matchesFilter).toList();
+              final matchingPaid = paidList.where(matchesFilter).toList();
+              final matchingClosed =
+                  completedList.where(matchesFilter).toList();
+              final matchingDummy = dummyList.where(matchesFilter).toList();
+
+              final tabMatches = [
+                _collectSafe(matchingCollect),
+                _collectSafe(matchingPaid),
+                _collectSafe(matchingClosed),
+                _collectSafe(matchingDummy),
+              ][_tab];
+
+              List<Borrower> items;
+              bool isCrossTab = false;
+              String? crossTabMessage;
+
+              if (_query.trim().isNotEmpty && tabMatches.isEmpty) {
+                final allMatches = provider.borrowers
+                    .where((b) => !b.isDeleted && matchesFilter(b))
+                    .toList();
+                if (allMatches.isNotEmpty) {
+                  items = allMatches;
+                  isCrossTab = true;
+                  final tabNames = ['Collect', 'Paid', 'Closed', 'Inactive'];
+                  final otherTabsWithMatches = <String>[];
+                  if (matchingCollect.isNotEmpty) {
+                    otherTabsWithMatches
+                        .add('Collect (${matchingCollect.length})');
+                  }
+                  if (matchingPaid.isNotEmpty) {
+                    otherTabsWithMatches.add('Paid (${matchingPaid.length})');
+                  }
+                  if (matchingClosed.isNotEmpty) {
+                    otherTabsWithMatches
+                        .add('Closed (${matchingClosed.length})');
+                  }
+                  if (matchingDummy.isNotEmpty) {
+                    otherTabsWithMatches
+                        .add('Inactive (${matchingDummy.length})');
+                  }
+                  crossTabMessage =
+                      'No results in ${tabNames[_tab]}. Found: ${otherTabsWithMatches.join(', ')}';
+                } else {
+                  items = [];
+                }
+              } else {
+                items = tabMatches;
+              }
+
+              final isInitialLoading =
+                  provider.isLoading && provider.borrowers.isEmpty;
+
+              return RefreshIndicator(
+                key: ValueKey<int>(_tab),
+                color: AppColors.accentFor(isDark),
+                backgroundColor: Theme.of(context).colorScheme.surface,
+                onRefresh: () async {
+                  await BackupFreshnessService().checkFreshness();
+                  await provider.loadBorrowers();
+                },
+                child: MediaQuery.removePadding(
+                  context: context,
+                  removeTop: true,
+                  child: CustomScrollView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    slivers: [
+                      SliverToBoxAdapter(
+                        child: _buildHeader(
+                          todayCollection,
+                          allAddresses,
+                          addressCounts,
+                          provider,
+                          collectCount: collectList.length,
+                          paidCount: paidList.length,
+                          horizontalPad: horizontalPad,
                         ),
-                        SliverToBoxAdapter(
-                          child: _buildTabs(
-                            _query.trim().isNotEmpty ? matchingCollect.length : collectList.length,
-                            _query.trim().isNotEmpty ? matchingPaid.length : paidList.length,
-                            _query.trim().isNotEmpty ? matchingClosed.length : completedList.length,
-                            _query.trim().isNotEmpty ? matchingDummy.length : dummyList.length,
-                          ),
+                      ),
+                      SliverToBoxAdapter(
+                        child: _buildTabs(
+                          _query.trim().isNotEmpty
+                              ? matchingCollect.length
+                              : collectList.length,
+                          _query.trim().isNotEmpty
+                              ? matchingPaid.length
+                              : paidList.length,
+                          _query.trim().isNotEmpty
+                              ? matchingClosed.length
+                              : completedList.length,
+                          _query.trim().isNotEmpty
+                              ? matchingDummy.length
+                              : dummyList.length,
+                          horizontalPad: horizontalPad,
                         ),
+                      ),
                       if (isCrossTab && crossTabMessage != null)
                         SliverToBoxAdapter(
                           child: Padding(
-                            padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+                            padding: EdgeInsets.fromLTRB(
+                              horizontalPad,
+                              0,
+                              horizontalPad,
+                              10,
+                            ),
                             child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 10,
+                              ),
                               decoration: BoxDecoration(
-                                color: AppColors.accent.withValues(alpha: 0.12),
-                                borderRadius: BorderRadius.circular(12),
-                                border: Border.all(color: AppColors.accent.withValues(alpha: 0.25)),
+                                color: AppColors.accentFor(isDark).withValues(
+                                  alpha: isDark ? 0.16 : 0.09,
+                                ),
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(
+                                  color: AppColors.accentFor(isDark)
+                                      .withValues(alpha: 0.24),
+                                ),
                               ),
                               child: Row(
                                 children: [
-                                  const Icon(LucideIcons.info, size: 16, color: AppColors.accent),
-                                  const SizedBox(width: 8),
+                                  Icon(
+                                    LucideIcons.info,
+                                    size: 16,
+                                    color: AppColors.accentFor(isDark),
+                                  ),
+                                  const SizedBox(width: 10),
                                   Expanded(
                                     child: Text(
                                       crossTabMessage,
-                                      style: const TextStyle(
-                                        fontSize: 12,
+                                      style: AppTypography.secondary(
+                                        color: AppColors.accentFor(isDark),
+                                        fontSize: 12.5,
                                         fontWeight: FontWeight.w600,
-                                        color: AppColors.accent,
                                       ),
                                     ),
                                   ),
@@ -223,7 +437,17 @@ class _HomeScreenState extends State<HomeScreen> {
                             ),
                           ),
                         ),
-                      if (items.isEmpty)
+                      if (isInitialLoading)
+                        SliverFillRemaining(
+                          hasScrollBody: false,
+                          child: Padding(
+                            padding: EdgeInsets.only(bottom: bottomClearance),
+                            child: const AppLoadingState(
+                              message: 'Loading borrowers...',
+                            ),
+                          ),
+                        )
+                      else if (items.isEmpty)
                         SliverFillRemaining(
                           hasScrollBody: false,
                           child: Padding(
@@ -233,12 +457,18 @@ class _HomeScreenState extends State<HomeScreen> {
                         )
                       else
                         SliverPadding(
-                          padding: EdgeInsets.fromLTRB(16, 6, 16, bottomClearance),
+                          padding: EdgeInsets.fromLTRB(
+                            horizontalPad,
+                            4,
+                            horizontalPad,
+                            bottomClearance,
+                          ),
                           sliver: SliverList(
                             delegate: SliverChildBuilderDelegate(
                               (_, i) {
                                 final b = items[i];
-                                return _buildDismissibleCard(context, b, provider);
+                                return _buildDismissibleCard(
+                                    context, b, provider);
                               },
                               childCount: items.length,
                             ),
@@ -247,11 +477,24 @@ class _HomeScreenState extends State<HomeScreen> {
                     ],
                   ),
                 ),
-                );
-              },
-            );
-        },
+              );
+            },
+          ),
+        ],
       ),
+    );
+
+    if (!widget.handleBackInternally) {
+      return scaffold;
+    }
+
+    return PopScope(
+      canPop: !_isSearchOpen,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        closeSearchIfOpen();
+      },
+      child: scaffold,
     );
   }
 
@@ -259,301 +502,339 @@ class _HomeScreenState extends State<HomeScreen> {
     double today,
     List<String> addresses,
     Map<String, int> counts,
-    LoanProvider provider,
-  ) {
+    LoanProvider provider, {
+    required int collectCount,
+    required int paidCount,
+    required double horizontalPad,
+  }) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final borderColor = isDark ? AppColors.cardBorderDark : AppColors.cardBorderLight;
-    final hasActiveFilter = (_selectedAddress != null && _selectedAddress!.isNotEmpty) || _filter10PlusDays;
+    final hasActiveFilter =
+        (_selectedAddress != null && _selectedAddress!.isNotEmpty) ||
+            _filter10PlusDays;
     final dateLabel = DateFormat('EEE, d MMM yyyy').format(DateTime.now());
+    final accentColor = AppColors.accentFor(isDark);
 
-    return Padding(
-      padding: EdgeInsets.fromLTRB(16, MediaQuery.of(context).padding.top + 10, 16, 12),
+    return AnimatedBuilder(
+      animation: _searchExpandAnim,
+      builder: (context, child) {
+        final media = MediaQuery.of(context);
+        final topInset = math.max(
+          math.max(media.padding.top, media.viewPadding.top),
+          28.0,
+        );
+        return Padding(
+          padding: EdgeInsets.fromLTRB(
+            horizontalPad,
+            topInset + 24.0,
+            horizontalPad,
+            12.0 - (6.0 * _searchExpandAnim.value),
+          ),
+          child: child,
+        );
+      },
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Top bar: Compact Date & Day on left, Search & Filter icons on right
+          // Top bar: Date pill on left, accessible 44x44 Search & Filter triggers on right
           Row(
             children: [
               Expanded(
-                child: Text(
-                  dateLabel,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTypography.label(
-                    color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondary,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ),
-              IconButton(
-                tooltip: 'Search',
-                visualDensity: VisualDensity.compact,
-                onPressed: () {
-                  setState(() {
-                    _isSearchOpen = !_isSearchOpen;
-                    if (_isSearchOpen) {
-                      WidgetsBinding.instance.addPostFrameCallback((_) {
-                        if (!mounted) return;
-                        if (AppKeyboardController.instance.useNativeKeyboard) {
-                          _searchFocusNode.requestFocus();
-                        } else {
-                          AppKeyboardController.instance.attach(
-                            controller: _searchCtrl,
-                            focusNode: _searchFocusNode,
-                            type: AppKeyboardType.text,
-                            action: AppKeyboardAction.search,
-                            label: 'Search Borrowers',
-                            onChanged: (v) => setState(() => _query = v),
-                          );
-                        }
-                      });
-                    } else {
-                      _searchCtrl.clear();
-                      _query = '';
-                      _searchFocusNode.unfocus();
-                      AppKeyboardController.instance.hide();
-                    }
-                  });
-                },
-                icon: Icon(
-                  _isSearchOpen ? LucideIcons.searchX : LucideIcons.search,
-                  size: 21,
-                  color: _isSearchOpen || _query.isNotEmpty
-                      ? (isDark ? AppColors.accentLight : AppColors.accent)
-                      : theme.colorScheme.onSurface,
-                ),
-              ),
-              if (addresses.isNotEmpty || hasActiveFilter)
-                IconButton(
-                  tooltip: 'Filter',
-                  visualDensity: VisualDensity.compact,
-                  onPressed: () => _showFilterModal(addresses, counts, provider),
-                  icon: Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      Icon(
-                        LucideIcons.slidersHorizontal,
-                        size: 21,
-                        color: hasActiveFilter
-                            ? (isDark ? AppColors.accentLight : AppColors.accent)
-                            : theme.colorScheme.onSurface,
-                      ),
-                      if (hasActiveFilter)
-                        Positioned(
-                          right: -2,
-                          top: -2,
-                          child: Container(
-                            width: 7,
-                            height: 7,
-                            decoration: const BoxDecoration(
-                              color: AppColors.accent,
-                              shape: BoxShape.circle,
-                            ),
-                          ),
+                child: Row(
+                  children: [
+                    Icon(
+                      LucideIcons.calendar,
+                      size: 14,
+                      color: AppColors.secondaryText(isDark),
+                    ),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        dateLabel,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.label(
+                          color: AppColors.secondaryText(isDark),
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
                         ),
-                    ],
-                  ),
+                      ),
+                    ),
+                  ],
                 ),
+              ),
+              _HeaderIconButton(
+                tooltip: _isSearchOpen ? 'Close search' : 'Search borrowers',
+                isActive: _isSearchOpen || _query.isNotEmpty,
+                icon: _isSearchOpen ? LucideIcons.searchX : LucideIcons.search,
+                onPressed: _toggleSearch,
+              ),
+              if (addresses.isNotEmpty || hasActiveFilter) ...[
+                const SizedBox(width: 6),
+                _HeaderIconButton(
+                  tooltip: 'Filter borrowers',
+                  isActive: hasActiveFilter,
+                  showBadgeDot: hasActiveFilter,
+                  icon: LucideIcons.slidersHorizontal,
+                  onPressed: () =>
+                      _showFilterModal(addresses, counts, provider),
+                ),
+              ],
             ],
           ),
 
           // Expandable Search Field
-          AnimatedSize(
-            duration: const Duration(milliseconds: 200),
-            curve: Curves.easeOutCubic,
-            child: _isSearchOpen
-                ? Padding(
-                    padding: const EdgeInsets.only(top: 6, bottom: 10),
-                    child: GlassCard(
-                      borderRadius: 14,
-                      blur: 14,
-                      padding: EdgeInsets.zero,
-                      child: TextField(
-                        controller: _searchCtrl,
-                        focusNode: _searchFocusNode,
-                        autofocus: AppKeyboardController.instance.useNativeKeyboard,
-                        keyboardType: AppKeyboardController.instance.useNativeKeyboard
-                            ? TextInputType.text
-                            : TextInputType.none,
-                        showCursor: true,
-                        style: TextStyle(fontSize: 14, color: theme.colorScheme.onSurface),
-                        onTap: () {
-                          if (!AppKeyboardController.instance.useNativeKeyboard) {
-                            AppKeyboardController.instance.attach(
-                              controller: _searchCtrl,
-                              focusNode: _searchFocusNode,
-                              type: AppKeyboardType.text,
-                              action: AppKeyboardAction.search,
-                              label: 'Search Borrowers',
-                              onChanged: (v) => setState(() => _query = v),
-                            );
-                          }
-                        },
-                        onChanged: (v) => setState(() => _query = v),
-                        decoration: InputDecoration(
-                          hintText: 'Search name, code, address...',
-                          prefixIcon: const Icon(LucideIcons.search, size: 18),
-                          filled: false,
-                          border: InputBorder.none,
-                          enabledBorder: InputBorder.none,
-                          focusedBorder: InputBorder.none,
-                          contentPadding: const EdgeInsets.symmetric(vertical: 12),
-                          suffixIcon: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              if (_query.isNotEmpty)
-                                IconButton(
-                                  tooltip: 'Clear',
-                                  icon: const Icon(LucideIcons.x, size: 16),
-                                  onPressed: () {
-                                    _searchCtrl.clear();
-                                    setState(() => _query = '');
-                                  },
-                                ),
-                              IconButton(
-                                tooltip: 'Close search',
-                                icon: const Icon(LucideIcons.chevronUp, size: 18),
-                                onPressed: () {
-                                  _searchCtrl.clear();
-                                  _searchFocusNode.unfocus();
-                                  AppKeyboardController.instance.hide();
-                                  setState(() {
-                                    _query = '';
-                                    _isSearchOpen = false;
-                                  });
-                                },
+          if (_isSearchOpen || !_searchAnimController.isDismissed)
+            IgnorePointer(
+              ignoring: !_isSearchOpen,
+              child: SizeTransition(
+                sizeFactor: _searchExpandAnim,
+                alignment: Alignment.topCenter,
+                child: FadeTransition(
+                  opacity: _searchFadeAnim,
+                  child: SlideTransition(
+                    position: _searchSlideAnim,
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: 10, bottom: 4),
+                      child: RepaintBoundary(
+                        child: GlassCard(
+                          borderRadius: 16,
+                          enableBlur: false,
+                          color: isDark
+                              ? AppColors.surfaceElevatedDark
+                              : Colors.white,
+                          border: Border.all(
+                            color: accentColor.withValues(alpha: 0.32),
+                            width: 1.2,
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: const Color(0xFF0F241D)
+                                  .withValues(alpha: isDark ? 0.20 : 0.05),
+                              blurRadius: 10,
+                              blurStyle: BlurStyle.outer,
+                              offset: Offset.zero,
+                            ),
+                          ],
+                          padding: EdgeInsets.zero,
+                          child: TextField(
+                            controller: _searchCtrl,
+                            focusNode: _searchFocusNode,
+                            autofocus: AppKeyboardController
+                                .instance.useNativeKeyboard,
+                            keyboardType:
+                                AppKeyboardController.instance.useNativeKeyboard
+                                    ? TextInputType.text
+                                    : TextInputType.none,
+                            showCursor: true,
+                            style: AppTypography.body(
+                              color: AppColors.primaryText(isDark),
+                              fontSize: 14.5,
+                            ),
+                            onTap: () {
+                              if (!AppKeyboardController
+                                  .instance.useNativeKeyboard) {
+                                AppKeyboardController.instance.attach(
+                                  controller: _searchCtrl,
+                                  focusNode: _searchFocusNode,
+                                  type: AppKeyboardType.text,
+                                  action: AppKeyboardAction.search,
+                                  label: 'Search Borrowers',
+                                  onChanged: (v) => setState(() => _query = v),
+                                );
+                              }
+                            },
+                            onChanged: (v) => setState(() => _query = v),
+                            decoration: InputDecoration(
+                              hintText: 'Search name, code, address...',
+                              prefixIcon:
+                                  const Icon(LucideIcons.search, size: 18),
+                              filled: false,
+                              border: InputBorder.none,
+                              enabledBorder: InputBorder.none,
+                              focusedBorder: InputBorder.none,
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 14,
                               ),
-                            ],
+                              suffixIcon: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  if (_query.isNotEmpty)
+                                    IconButton(
+                                      tooltip: 'Clear search',
+                                      constraints: const BoxConstraints(
+                                        minWidth: 44,
+                                        minHeight: 44,
+                                      ),
+                                      icon: const Icon(LucideIcons.x, size: 17),
+                                      onPressed: () {
+                                        _searchCtrl.clear();
+                                        setState(() => _query = '');
+                                      },
+                                    ),
+                                  IconButton(
+                                    tooltip: 'Close search',
+                                    constraints: const BoxConstraints(
+                                      minWidth: 44,
+                                      minHeight: 44,
+                                    ),
+                                    icon: const Icon(LucideIcons.chevronUp,
+                                        size: 18),
+                                    onPressed: _closeSearch,
+                                  ),
+                                ],
+                              ),
+                            ),
                           ),
                         ),
                       ),
                     ),
-                  )
-                : const SizedBox.shrink(),
-          ),
-
-          const SizedBox(height: 12),
-
-          // Larger Floating Frosted-Emerald Collection Tile
-          GlassCard(
-            borderRadius: 28,
-            blur: 18,
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 26),
-            gradient: AppColors.primaryGradient,
-            border: Border.all(
-              color: Colors.white.withValues(alpha: isDark ? 0.16 : 0.28),
-              width: 1.0,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: AppColors.accent.withValues(alpha: isDark ? 0.30 : 0.22),
-                blurRadius: 18,
-                offset: const Offset(0, 6),
-              ),
-            ],
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        "Today's Collection",
-                        style: AppTypography.label(
-                          color: Colors.white.withValues(alpha: 0.90),
-                          fontSize: 14,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: Alignment.centerLeft,
-                        child: Text(
-                          fmtINR(today),
-                          maxLines: 1,
-                          style: AppTypography.amountHero(
-                            color: Colors.white,
-                            fontSize: 32,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                    ],
                   ),
                 ),
-                const SizedBox(width: 12),
-                const SyncStatusIndicator(compact: true, onEmeraldSurface: true),
-              ],
+              ),
             ),
-          ),
 
-          // Active Filter Chips (when applied)
+          // Hero Collection Card (collapsed smoothly when search is active so tabs sit at the top)
+          if (!_isSearchOpen || !_searchAnimController.isCompleted)
+            IgnorePointer(
+              ignoring: _isSearchOpen,
+              child: SizeTransition(
+                sizeFactor: _heroCollapseAnim,
+                alignment: Alignment.topCenter,
+                child: FadeTransition(
+                  opacity: _heroFadeAnim,
+                  child: RepaintBoundary(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        const SizedBox(height: 10),
+                        GlassCard(
+                          borderRadius: 24,
+                          enableBlur: false,
+                          padding: EdgeInsets.fromLTRB(
+                            horizontalPad < 16 ? 16 : 22,
+                            20,
+                            horizontalPad < 16 ? 14 : 18,
+                            20,
+                          ),
+                          gradient: AppColors.heroCardGradient,
+                          border: Border.all(
+                            color: Colors.white
+                                .withValues(alpha: isDark ? 0.14 : 0.24),
+                            width: 1.0,
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: AppColors.accent
+                                  .withValues(alpha: isDark ? 0.30 : 0.20),
+                              blurRadius: 18,
+                              offset: const Offset(0, 6),
+                            ),
+                          ],
+                          child: SizedBox(
+                            width: double.infinity,
+                            child: Stack(
+                              clipBehavior: Clip.none,
+                              children: [
+                                Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Padding(
+                                      padding: const EdgeInsets.only(right: 40),
+                                      child: Text(
+                                        "Today's Collection",
+                                        style: AppTypography.label(
+                                          color: Colors.white
+                                              .withValues(alpha: 0.86),
+                                          fontSize: 14,
+                                          fontWeight: FontWeight.w500,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 8),
+                                    FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      alignment: Alignment.centerLeft,
+                                      child: Text(
+                                        fmtINR(today),
+                                        maxLines: 1,
+                                        style: AppTypography.amountHero(
+                                          color: Colors.white,
+                                          fontSize: 32,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 12),
+                                    Wrap(
+                                      spacing: 8,
+                                      runSpacing: 6,
+                                      children: [
+                                        _HeroSummaryPill(
+                                          label: '$paidCount collected',
+                                          icon: LucideIcons.checkCircle2,
+                                        ),
+                                        _HeroSummaryPill(
+                                          label: '$collectCount pending',
+                                          icon: LucideIcons.clock,
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                                const Positioned(
+                                  top: -8,
+                                  right: -8,
+                                  child: SyncStatusIndicator(
+                                    compact: true,
+                                    onEmeraldSurface: true,
+                                    compactSize: 28,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        _buildMyCashTile(isDark),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+
+          // Active Filter Chips
           if (hasActiveFilter) ...[
             const SizedBox(height: 10),
             Wrap(
               spacing: 8,
-              runSpacing: 6,
+              runSpacing: 8,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 if (_selectedAddress != null && _selectedAddress!.isNotEmpty)
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: AppColors.accent.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: borderColor, width: 0.7),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(LucideIcons.mapPin, size: 12, color: AppColors.accent),
-                        const SizedBox(width: 5),
-                        Text(
-                          _selectedAddress!,
-                          style: const TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.accent,
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        GestureDetector(
-                          onTap: () => setState(() => _selectedAddress = null),
-                          child: const Icon(LucideIcons.x, size: 13, color: AppColors.accent),
-                        ),
-                      ],
-                    ),
+                  _ActiveFilterPill(
+                    icon: LucideIcons.mapPin,
+                    label: _selectedAddress!,
+                    onRemove: () => setState(() => _selectedAddress = null),
                   ),
                 if (_filter10PlusDays)
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: AppColors.accent.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: borderColor, width: 0.7),
+                  _ActiveFilterPill(
+                    icon: LucideIcons.calendarClock,
+                    label: '10+ days no pay',
+                    onRemove: () => setState(() => _filter10PlusDays = false),
+                  ),
+                if (_selectedAddress != null &&
+                    _selectedAddress!.isNotEmpty &&
+                    _filter10PlusDays)
+                  TextButton(
+                    onPressed: _clearAllFilters,
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      minimumSize: const Size(48, 38),
                     ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Text(
-                          '10+ days no pay',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.accent,
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        GestureDetector(
-                          onTap: () => setState(() => _filter10PlusDays = false),
-                          child: const Icon(LucideIcons.x, size: 13, color: AppColors.accent),
-                        ),
-                      ],
-                    ),
+                    child: const Text('Clear all'),
                   ),
               ],
             ),
@@ -563,7 +844,140 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  void _showFilterModal(List<String> addresses, Map<String, int> counts, LoanProvider provider) {
+  Widget _buildMyCashTile(bool isDark) {
+    final accent = AppColors.accentFor(isDark);
+
+    return AnimatedBuilder(
+      animation: _myCash,
+      builder: (context, _) {
+        final isSet = _myCash.isSet;
+        final expected = _myCash.expectedCash;
+        final valueColor = expected < 0 ? AppColors.errorFor(isDark) : accent;
+
+        return GlassCard(
+          borderRadius: 18,
+          enableBlur: false,
+          color: isDark
+              ? const Color(0xFF182822).withValues(alpha: 0.62)
+              : Colors.white.withValues(alpha: 0.78),
+          border: Border.all(
+            color: isDark
+                ? Colors.white.withValues(alpha: 0.12)
+                : Colors.white.withValues(alpha: 0.90),
+            width: 0.9,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: const Color(0xFF0F241D)
+                  .withValues(alpha: isDark ? 0.18 : 0.04),
+              blurRadius: 10,
+              offset: const Offset(0, 3),
+            ),
+          ],
+          onTap: () {
+            if (isSet) {
+              showMyCashBreakdownSheet(context, service: _myCash);
+            } else {
+              showStartingCashEntrySheet(context, service: _myCash);
+            }
+          },
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          child: Row(
+            children: [
+              Icon(
+                LucideIcons.wallet,
+                size: 18,
+                color: accent,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'My Cash',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.label(
+                        color: AppColors.primaryText(isDark),
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    if (isSet)
+                      Text(
+                        'View breakdown',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.secondary(
+                          color: AppColors.secondaryText(isDark),
+                          fontSize: 11.5,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 10),
+              if (isSet)
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Flexible(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerRight,
+                        child: Text(
+                          fmtINR(expected),
+                          maxLines: 1,
+                          style: AppTypography.amountList(
+                            color: valueColor,
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    Icon(
+                      LucideIcons.chevronRight,
+                      size: 16,
+                      color: AppColors.secondaryText(isDark),
+                    ),
+                  ],
+                )
+              else
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      LucideIcons.plus,
+                      size: 14,
+                      color: accent,
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      'Set cash',
+                      style: AppTypography.label(
+                        color: accent,
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  void _showFilterModal(
+    List<String> addresses,
+    Map<String, int> counts,
+    LoanProvider provider,
+  ) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     _searchFilterCtrl.clear();
     String filterQuery = '';
@@ -579,15 +993,13 @@ class _HomeScreenState extends State<HomeScreen> {
               if (filterQuery.trim().isEmpty) return true;
               return a.toLowerCase().contains(filterQuery.toLowerCase().trim());
             }).toList();
+            final accent = AppColors.accentFor(isDark);
 
-            return Container(
+            return GlassModalSheet(
               constraints: BoxConstraints(
                 maxHeight: MediaQuery.of(context).size.height * 0.85,
               ),
-              decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF1A231F) : Colors.white,
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-              ),
+              borderRadius: 26,
               padding: EdgeInsets.only(
                 bottom: MediaQuery.of(ctx).viewInsets.bottom + 16,
               ),
@@ -595,28 +1007,32 @@ class _HomeScreenState extends State<HomeScreen> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   const SizedBox(height: 12),
-                  // Drag handle
                   Container(
                     width: 36,
                     height: 4,
                     decoration: BoxDecoration(
-                      color: isDark ? Colors.white24 : Colors.black12,
+                      color: AppColors.tertiaryText(isDark)
+                          .withValues(alpha: 0.35),
                       borderRadius: BorderRadius.circular(2),
                     ),
                   ),
                   const SizedBox(height: 16),
-                  // Title & Clear
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 20),
                     child: Row(
                       children: [
                         Container(
-                          padding: const EdgeInsets.all(8),
+                          padding: const EdgeInsets.all(10),
                           decoration: BoxDecoration(
-                            color: AppColors.accent.withValues(alpha: 0.12),
-                            borderRadius: BorderRadius.circular(10),
+                            color:
+                                accent.withValues(alpha: isDark ? 0.16 : 0.10),
+                            borderRadius: BorderRadius.circular(12),
                           ),
-                          child: const Icon(LucideIcons.mapPin, size: 18, color: AppColors.accent),
+                          child: Icon(
+                            LucideIcons.slidersHorizontal,
+                            size: 18,
+                            color: accent,
+                          ),
                         ),
                         const SizedBox(width: 12),
                         Expanded(
@@ -624,66 +1040,77 @@ class _HomeScreenState extends State<HomeScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                "Filters",
-                                style: TextStyle(
+                                'Filters',
+                                style: AppTypography.sectionHeading(
+                                  color: AppColors.primaryText(isDark),
                                   fontSize: 17,
-                                  fontWeight: FontWeight.bold,
-                                  color: isDark ? Colors.white : const Color(0xFF15221B),
                                 ),
                               ),
                               Text(
-                                "${addresses.length} addresses available",
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: isDark ? const Color(0xFF8FA89A) : const Color(0xFF5A7A68),
+                                '${addresses.length} addresses available',
+                                style: AppTypography.secondary(
+                                  color: AppColors.secondaryText(isDark),
+                                  fontSize: 12.5,
                                 ),
                               ),
                             ],
                           ),
                         ),
-                        if (_selectedAddress != null)
+                        if (_selectedAddress != null || _filter10PlusDays)
                           TextButton(
                             onPressed: () {
                               AppKeyboardController.instance.hide();
-                              setState(() => _selectedAddress = null);
+                              setState(() {
+                                _selectedAddress = null;
+                                _filter10PlusDays = false;
+                              });
                               Navigator.pop(ctx);
                             },
-                            child: const Text("Clear", style: TextStyle(color: AppColors.error)),
+                            child: Text(
+                              'Reset',
+                              style:
+                                  TextStyle(color: AppColors.errorFor(isDark)),
+                            ),
                           ),
                       ],
                     ),
                   ),
                   const SizedBox(height: 14),
-                  // Search within addresses
                   if (addresses.length > 4)
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 20),
                       child: TextField(
                         controller: _searchFilterCtrl,
                         focusNode: _searchFilterFocusNode,
-                        keyboardType: AppKeyboardController.instance.useNativeKeyboard
-                            ? TextInputType.text
-                            : TextInputType.none,
+                        keyboardType:
+                            AppKeyboardController.instance.useNativeKeyboard
+                                ? TextInputType.text
+                                : TextInputType.none,
                         showCursor: true,
                         onTap: () {
-                          if (!AppKeyboardController.instance.useNativeKeyboard) {
+                          if (!AppKeyboardController
+                              .instance.useNativeKeyboard) {
                             AppKeyboardController.instance.attach(
                               controller: _searchFilterCtrl,
                               focusNode: _searchFilterFocusNode,
                               type: AppKeyboardType.text,
                               action: AppKeyboardAction.search,
                               label: 'Search addresses',
-                              onChanged: (val) => setModalState(() => filterQuery = val),
-                              onAction: () => AppKeyboardController.instance.hide(),
+                              onChanged: (val) =>
+                                  setModalState(() => filterQuery = val),
+                              onAction: () =>
+                                  AppKeyboardController.instance.hide(),
                             );
                           }
                         },
-                        onChanged: (val) => setModalState(() => filterQuery = val),
+                        onChanged: (val) =>
+                            setModalState(() => filterQuery = val),
                         decoration: InputDecoration(
-                          hintText: "Search addresses...",
+                          hintText: 'Search addresses...',
                           prefixIcon: const Icon(LucideIcons.search, size: 18),
                           suffixIcon: filterQuery.isNotEmpty
                               ? IconButton(
+                                  tooltip: 'Clear address search',
                                   icon: const Icon(LucideIcons.x, size: 16),
                                   onPressed: () {
                                     _searchFilterCtrl.clear();
@@ -692,40 +1119,42 @@ class _HomeScreenState extends State<HomeScreen> {
                                 )
                               : null,
                           isDense: true,
-                          contentPadding: const EdgeInsets.symmetric(vertical: 10),
-                          filled: true,
-                          fillColor: isDark ? const Color(0xFF141C18) : const Color(0xFFF2F6F4),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(14),
-                            borderSide: BorderSide.none,
+                          contentPadding: const EdgeInsets.symmetric(
+                            vertical: 12,
+                            horizontal: 14,
                           ),
                         ),
                       ),
                     ),
                   const SizedBox(height: 8),
-                  
-                  // 10+ Days Filter Toggle
                   SwitchListTile(
-                    title: const Text(
-                      "10+ Days Without Payment",
-                      style: TextStyle(fontWeight: FontWeight.w500),
+                    title: Text(
+                      '10+ Days Without Payment',
+                      style: AppTypography.borrowerName(
+                        color: AppColors.primaryText(isDark),
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
-                    subtitle: const Text(
-                      "Show borrowers with no payments in 10+ days",
-                      style: TextStyle(fontSize: 12),
+                    subtitle: Text(
+                      'Show borrowers with no payments in 10+ days',
+                      style: AppTypography.secondary(
+                        color: AppColors.secondaryText(isDark),
+                        fontSize: 12,
+                      ),
                     ),
                     value: _filter10PlusDays,
-                    activeThumbColor: AppColors.accent,
+                    activeThumbColor: accent,
                     onChanged: (val) {
                       setState(() => _filter10PlusDays = val);
                       setModalState(() {});
                     },
                     secondary: Container(
-                      padding: const EdgeInsets.all(8),
+                      padding: const EdgeInsets.all(9),
                       decoration: BoxDecoration(
                         color: _filter10PlusDays
                             ? AppColors.accent
-                            : (isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.05)),
+                            : AppColors.insetSurface(isDark),
                         shape: BoxShape.circle,
                       ),
                       child: Icon(
@@ -733,25 +1162,23 @@ class _HomeScreenState extends State<HomeScreen> {
                         size: 16,
                         color: _filter10PlusDays
                             ? Colors.white
-                            : (isDark ? Colors.white70 : Colors.black54),
+                            : AppColors.secondaryText(isDark),
                       ),
                     ),
                   ),
-                  
                   const Divider(height: 1),
                   Flexible(
                     child: ListView(
                       shrinkWrap: true,
                       padding: const EdgeInsets.symmetric(vertical: 6),
                       children: [
-                        // "All Addresses" option
                         ListTile(
                           leading: Container(
-                            padding: const EdgeInsets.all(8),
+                            padding: const EdgeInsets.all(9),
                             decoration: BoxDecoration(
                               color: _selectedAddress == null
                                   ? AppColors.accent
-                                  : (isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.05)),
+                                  : AppColors.insetSurface(isDark),
                               shape: BoxShape.circle,
                             ),
                             child: Icon(
@@ -759,31 +1186,36 @@ class _HomeScreenState extends State<HomeScreen> {
                               size: 16,
                               color: _selectedAddress == null
                                   ? Colors.white
-                                  : (isDark ? Colors.white70 : Colors.black54),
+                                  : AppColors.secondaryText(isDark),
                             ),
                           ),
                           title: Text(
-                            "All Addresses",
+                            'All Addresses',
                             style: TextStyle(
-                              fontWeight: _selectedAddress == null ? FontWeight.bold : FontWeight.w500,
+                              fontWeight: _selectedAddress == null
+                                  ? FontWeight.w700
+                                  : FontWeight.w500,
                               color: _selectedAddress == null
-                                  ? AppColors.accent
-                                  : (isDark ? Colors.white : Colors.black87),
+                                  ? accent
+                                  : AppColors.primaryText(isDark),
                             ),
                           ),
                           trailing: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Text(
-                                "${provider.borrowers.length}",
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: isDark ? Colors.white38 : Colors.black38,
+                                '${provider.borrowers.length}',
+                                style: AppTypography.secondary(
+                                  color: AppColors.tertiaryText(isDark),
+                                  fontSize: 12.5,
+                                ).copyWith(
+                                  fontFeatures: AppTypography.tabularFeatures,
                                 ),
                               ),
                               if (_selectedAddress == null) ...[
                                 const SizedBox(width: 8),
-                                const Icon(LucideIcons.check, size: 18, color: AppColors.accent),
+                                Icon(LucideIcons.check,
+                                    size: 18, color: accent),
                               ],
                             ],
                           ),
@@ -795,16 +1227,17 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                         ...filteredOptions.map((addr) {
                           final isSelected = _selectedAddress != null &&
-                              _selectedAddress!.toLowerCase() == addr.toLowerCase();
+                              _selectedAddress!.toLowerCase() ==
+                                  addr.toLowerCase();
                           final count = counts[addr] ?? 0;
 
                           return ListTile(
                             leading: Container(
-                              padding: const EdgeInsets.all(8),
+                              padding: const EdgeInsets.all(9),
                               decoration: BoxDecoration(
                                 color: isSelected
                                     ? AppColors.accent
-                                    : (isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.05)),
+                                    : AppColors.insetSurface(isDark),
                                 shape: BoxShape.circle,
                               ),
                               child: Icon(
@@ -812,38 +1245,44 @@ class _HomeScreenState extends State<HomeScreen> {
                                 size: 16,
                                 color: isSelected
                                     ? Colors.white
-                                    : (isDark ? Colors.white70 : Colors.black54),
+                                    : AppColors.secondaryText(isDark),
                               ),
                             ),
                             title: Text(
                               addr,
                               style: TextStyle(
-                                fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                                fontWeight: isSelected
+                                    ? FontWeight.w700
+                                    : FontWeight.w500,
                                 color: isSelected
-                                    ? AppColors.accent
-                                    : (isDark ? Colors.white : Colors.black87),
+                                    ? accent
+                                    : AppColors.primaryText(isDark),
                               ),
                             ),
                             trailing: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 9,
+                                    vertical: 3,
+                                  ),
                                   decoration: BoxDecoration(
-                                    color: isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.05),
-                                    borderRadius: BorderRadius.circular(10),
+                                    color: AppColors.insetSurface(isDark),
+                                    borderRadius: BorderRadius.circular(999),
                                   ),
                                   child: Text(
-                                    "$count ${count == 1 ? 'borrower' : 'borrowers'}",
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      color: isDark ? Colors.white70 : Colors.black54,
+                                    '$count',
+                                    style: AppTypography.status(
+                                      color: AppColors.secondaryText(isDark),
+                                      fontSize: 11.5,
                                     ),
                                   ),
                                 ),
                                 if (isSelected) ...[
                                   const SizedBox(width: 8),
-                                  const Icon(LucideIcons.check, size: 18, color: AppColors.accent),
+                                  Icon(LucideIcons.check,
+                                      size: 18, color: accent),
                                 ],
                               ],
                             ),
@@ -862,8 +1301,8 @@ class _HomeScreenState extends State<HomeScreen> {
                             child: Center(
                               child: Text(
                                 "No addresses matching '$filterQuery'",
-                                style: TextStyle(
-                                  color: isDark ? Colors.white38 : Colors.black38,
+                                style: AppTypography.secondary(
+                                  color: AppColors.tertiaryText(isDark),
                                 ),
                               ),
                             ),
@@ -880,15 +1319,21 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildTabs(int collect, int paid, int completed, int dummy) {
+  Widget _buildTabs(
+    int collect,
+    int paid,
+    int completed,
+    int dummy, {
+    required double horizontalPad,
+  }) {
     return SlidingGlassPillBar(
-      margin: const EdgeInsets.fromLTRB(16, 2, 16, 10),
+      margin: EdgeInsets.fromLTRB(horizontalPad, 2, horizontalPad, 12),
       height: 62,
-      borderRadius: 28,
-      blur: 20,
+      borderRadius: 31,
+      blur: 22,
       trackPadding: const EdgeInsets.all(5),
-      badgeFontSize: 16.5,
-      labelFontSize: 13.0,
+      badgeFontSize: 16.0,
+      labelFontSize: 12.5,
       selectedIndex: _tab,
       onChanged: (index) => setState(() => _tab = index),
       items: [
@@ -900,11 +1345,15 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildDismissibleCard(BuildContext context, dynamic b, LoanProvider provider) {
+  Widget _buildDismissibleCard(
+    BuildContext context,
+    dynamic b,
+    LoanProvider provider,
+  ) {
     final isPaid = provider.paidTodayIds.contains(b.id);
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 7),
+      margin: const EdgeInsets.only(bottom: 8),
       child: Dismissible(
         key: Key('borrower_${b.id}'),
         direction: DismissDirection.startToEnd,
@@ -912,10 +1361,8 @@ class _HomeScreenState extends State<HomeScreen> {
           if (BackupFreshnessService.isReadOnlyMode.value) {
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
-                content: const Text("Cannot record payment in Read Only Mode"),
+                content: const Text('Cannot record payment in Read Only Mode'),
                 backgroundColor: AppColors.error,
-                behavior: SnackBarBehavior.floating,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
               ),
             );
             return false;
@@ -925,7 +1372,7 @@ class _HomeScreenState extends State<HomeScreen> {
         background: Container(
           decoration: BoxDecoration(
             color: AppColors.accent,
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(24),
           ),
           alignment: Alignment.centerLeft,
           padding: const EdgeInsets.only(left: 20),
@@ -938,11 +1385,11 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
               const SizedBox(width: 10),
               Text(
-                isPaid ? "Done ✓" : "Quick Pay",
-                style: const TextStyle(
+                isPaid ? 'Done ✓' : 'Quick Pay',
+                style: AppTypography.label(
                   color: Colors.white,
-                  fontWeight: FontWeight.w700,
                   fontSize: 14,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
             ],
@@ -957,205 +1404,230 @@ class _HomeScreenState extends State<HomeScreen> {
     final balance = b.totalBalance;
     final due = balance > 0;
     final isPaid = provider.paidTodayIds.contains(b.id);
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-    final secondaryColor =
-        isDark ? const Color(0xFFBAC8C2) : const Color(0xFF4B5E56);
-    final dueRed =
-        isDark ? const Color(0xFFF87171) : const Color(0xFFAE3434);
-    final amberColor =
-        isDark ? const Color(0xFFFBBF24) : const Color(0xFF9A5B06);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final secondaryColor = AppColors.secondaryText(isDark);
+    final dueRed = AppColors.errorFor(isDark);
+    final amberColor = AppColors.warningFor(isDark);
+    final accentColor = AppColors.accentFor(isDark);
 
-    // Existing conditions preserved
     final paidCount = provider.paidLoanCountsToday[b.id] ?? 0;
     final totalCount = provider.todayLoanCounts[b.id] ?? b.loanCount;
     final hasMultipleLoans = totalCount > 1;
     final isOverdue = b.overdueStatus == 'OVERDUE';
     final isNoPay10Plus = !isPaid && due && (b.daysSinceLastPayment ?? 0) >= 10;
 
-    // Line 2: address only (phone removed from list to give space for name)
     final addrText = (b.address as String?)?.trim() ?? '';
 
-    // Build Line 3: overdue & no-pay or lifecycle status (only when relevant)
-    final statusSpans = <InlineSpan>[];
+    final statusPills = <Widget>[];
     if (b.isDummy) {
-      statusSpans.add(TextSpan(
-        text: 'Inactive',
-        style: AppTypography.status(color: secondaryColor),
+      statusPills.add(_BorrowerStatusChip(
+        label: 'Inactive',
+        color: secondaryColor,
       ));
     } else if (b.isClosed || balance <= 0) {
-      statusSpans.add(TextSpan(
-        text: 'Closed',
-        style: AppTypography.status(
-          color: isDark ? AppColors.accentLight : AppColors.accent,
-        ),
+      statusPills.add(_BorrowerStatusChip(
+        label: 'Closed',
+        color: accentColor,
       ));
     } else {
       if (isOverdue) {
-        statusSpans.add(TextSpan(
-          text: '${b.loanAgeDays}d due',
-          style: AppTypography.status(color: dueRed),
+        statusPills.add(_BorrowerStatusChip(
+          label: '${b.loanAgeDays}d due',
+          color: dueRed,
         ));
       }
       if (isNoPay10Plus) {
-        if (statusSpans.isNotEmpty) {
-          statusSpans.add(TextSpan(
-            text: '  ·  ',
-            style: AppTypography.status(color: secondaryColor),
-          ));
-        }
-        statusSpans.add(TextSpan(
-          text: '${b.daysSinceLastPayment}d no pay',
-          style: AppTypography.status(color: amberColor),
+        statusPills.add(_BorrowerStatusChip(
+          label: '${b.daysSinceLastPayment}d no pay',
+          color: amberColor,
         ));
       }
-      if (isPaid && statusSpans.isEmpty) {
-        statusSpans.add(TextSpan(
-          text: 'Collected',
-          style: AppTypography.status(
-            color: isDark ? AppColors.accentLight : AppColors.accent,
-          ),
+      if (isPaid && statusPills.isEmpty) {
+        statusPills.add(_BorrowerStatusChip(
+          label: 'Collected',
+          color: accentColor,
         ));
       }
     }
 
-    final codeColor = due
-        ? dueRed
-        : (isDark ? AppColors.accentLight : AppColors.accent);
+    if (hasMultipleLoans) {
+      statusPills.add(_BorrowerStatusChip(
+        label: '$paidCount/$totalCount',
+        color: secondaryColor,
+      ));
+    }
+
+    final badgeBg = isDark
+        ? AppColors.accentLight.withValues(alpha: 0.16)
+        : const Color(0xFFE4F2EC);
+    final badgeFg = isDark ? AppColors.accentLight : AppColors.accent;
+    final textScale = MediaQuery.textScalerOf(context).scale(1.0);
+    final uniformContentHeight = 46.0 * textScale.clamp(1.0, 1.35);
+
+    final Widget? statusPillsRow = statusPills.isEmpty
+        ? null
+        : Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (int i = 0; i < statusPills.length; i++) ...[
+                if (i > 0) const SizedBox(width: 5),
+                statusPills[i],
+              ],
+            ],
+          );
 
     return GlassCard(
-      enableBlur: false,
-      borderRadius: 18,
+      blur: 10,
+      borderRadius: 24,
       color: isDark
-          ? const Color(0xFF1A2D26).withValues(alpha: 0.62)
-          : Colors.white.withValues(alpha: 0.56),
+          ? const Color(0xFF182822).withValues(alpha: 0.60)
+          : Colors.white.withValues(alpha: 0.72),
       border: Border.all(
         color: isDark
-            ? Colors.white.withValues(alpha: 0.12)
-            : AppColors.accent.withValues(alpha: 0.16),
-        width: 1.0,
+            ? Colors.white.withValues(alpha: 0.11)
+            : (_isSearchOpen
+                ? const Color(0xFFDCE5DF)
+                : Colors.white.withValues(alpha: 0.85)),
+        width: 0.8,
       ),
-      padding: EdgeInsets.zero,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(18),
-        onTap: () async {
-          await Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (_) => BorrowerLoansScreen(borrower: b),
-            ),
-          );
-          if (mounted) provider.loadBorrowers();
-        },
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              // Compact 38dp circular borrower code badge
-              Container(
-                width: 38,
-                height: 38,
-                padding: const EdgeInsets.all(4),
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: codeColor.withValues(alpha: isDark ? 0.16 : 0.11),
-                  border: Border.all(
-                    color: codeColor.withValues(alpha: 0.28),
-                    width: 1.0,
-                  ),
-                ),
-                child: Center(
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      b.displayBorrowerCode,
-                      style: AppTypography.amountList(
-                        color: codeColor,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                      ),
+      boxShadow: [
+        BoxShadow(
+          color: isDark
+              ? Colors.black.withValues(alpha: 0.22)
+              : const Color(0xFF0F241D).withValues(alpha: 0.045),
+          blurRadius: 10,
+          blurStyle: BlurStyle.outer,
+          offset: Offset.zero,
+        ),
+      ],
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      onTap: () async {
+        await Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => BorrowerLoansScreen(borrower: b),
+          ),
+        );
+        if (mounted) provider.loadBorrowers();
+      },
+      child: SizedBox(
+        height: uniformContentHeight,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            // Left: Circular pale-green borrower code badge
+            Container(
+              width: 42,
+              height: 42,
+              padding: const EdgeInsets.all(5),
+              decoration: BoxDecoration(
+                color: badgeBg,
+                shape: BoxShape.circle,
+              ),
+              child: Center(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    b.displayBorrowerCode,
+                    style: AppTypography.status(
+                      color: badgeFg,
+                      fontSize: 15.0,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                 ),
               ),
-              const SizedBox(width: 11),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    // Line 1: full borrower name (maximum width for Tamil names)
-                    Text(
-                      b.name,
-                      style: AppTypography.borrowerName(
-                        color: theme.colorScheme.onSurface,
-                        fontSize: 15.5,
-                        fontWeight: FontWeight.w600,
-                      ),
-                      overflow: TextOverflow.ellipsis,
-                      maxLines: 1,
-                    ),
+            ),
+            const SizedBox(width: 12),
 
-                    // Line 2: address
-                    if (addrText.isNotEmpty) ...[
-                      const SizedBox(height: 2),
-                      Text(
-                        addrText,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTypography.secondary(
-                          color: secondaryColor,
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w400,
+            // Right: Uniform fixed-height two-row body (long names scale down to fit)
+            Expanded(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // Row 1: Single-line auto-scaling borrower name + Right-aligned bold balance
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Expanded(
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerLeft,
+                            child: Text(
+                              b.name,
+                              maxLines: 1,
+                              style: AppTypography.borrowerName(
+                                color: AppColors.primaryText(isDark),
+                                fontSize: 16.5,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 116),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerRight,
+                          child: Text(
+                            fmtINR(balance),
+                            style: AppTypography.amountList(
+                              color: due ? dueRed : accentColor,
+                              fontSize: 15.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
                         ),
                       ),
                     ],
-
-                    // Line 3: overdue & no-payment status (only when relevant)
-                    if (statusSpans.isNotEmpty) ...[
-                      const SizedBox(height: 2.5),
-                      Text.rich(
-                        TextSpan(children: statusSpans),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-              const SizedBox(width: 10),
-              // Trailing: amount vertically centered in the middle of the borrower tile
-              Column(
-                mainAxisSize: MainAxisSize.min,
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text(
-                    fmtINR(balance),
-                    style: AppTypography.amountList(
-                      color: due
-                          ? dueRed
-                          : (isDark ? AppColors.accentLight : AppColors.accent),
-                      fontSize: 15.5,
-                      fontWeight: FontWeight.w600,
-                    ),
                   ),
-                  if (hasMultipleLoans) ...[
-                    const SizedBox(height: 2),
-                    Text(
-                      '$paidCount/$totalCount',
-                      style: AppTypography.status(
-                        color: secondaryColor,
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w500,
-                      ).copyWith(fontFeatures: AppTypography.tabularFeatures),
+
+                  // Row 2: Always single-line compact row for address and/or status chips
+                  if (addrText.isNotEmpty || statusPillsRow != null) ...[
+                    const SizedBox(height: 3),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        Expanded(
+                          child: addrText.isEmpty
+                              ? const SizedBox.shrink()
+                              : Text(
+                                  addrText,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppTypography.secondary(
+                                    color: secondaryColor,
+                                    fontSize: 12.2,
+                                    fontWeight: FontWeight.w400,
+                                  ),
+                                ),
+                        ),
+                        if (statusPillsRow != null) ...[
+                          if (addrText.isNotEmpty) const SizedBox(width: 8),
+                          Flexible(
+                            flex: addrText.isEmpty ? 0 : 1,
+                            child: Align(
+                              alignment: Alignment.centerRight,
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerRight,
+                                child: statusPillsRow,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
                   ],
                 ],
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -1165,19 +1637,20 @@ class _HomeScreenState extends State<HomeScreen> {
     if (b == null || b.id == null) return false;
     final double bal = (b.totalBalance as num?)?.toDouble() ?? 0.0;
     if (bal <= 0) return false;
-    
+
     try {
       if (!context.mounted) return false;
-      
+
       final provider = context.read<LoanProvider>();
       final activeLoans = (await provider.getLoans(b.id ?? 0))
-          .where((l) => l.status == 'active').toList();
-      
+          .where((l) => l.status == 'active')
+          .toList();
+
       if (activeLoans.isEmpty) {
         debugPrint('Quick Pay: Borrower has no active loans.');
         return false;
       }
-      
+
       final paidTodayLoanIds = await provider.getLoanIdsPaidToday(b.id ?? 0);
 
       if (!context.mounted) return false;
@@ -1194,21 +1667,19 @@ class _HomeScreenState extends State<HomeScreen> {
       if (result != null && context.mounted) {
         final loanId = result['loanId'] as int;
         final amount = result['amount'] as double;
-        
+
         await context.read<LoanProvider>().addPayment(Payment(
-          loanId: loanId,
-          amount: amount,
-          paymentDate: DateTime.now(),
-          notes: 'Quick Pay (Swipe)',
-        ));
+              loanId: loanId,
+              amount: amount,
+              paymentDate: DateTime.now(),
+              notes: 'Quick Pay (Swipe)',
+            ));
 
         if (context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text('₹$amount recorded for ${b.name}'),
+              content: Text('${fmtINR(amount)} recorded for ${b.name}'),
               backgroundColor: AppColors.accent,
-              behavior: SnackBarBehavior.floating,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
             ),
           );
         }
@@ -1228,49 +1699,262 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _emptyState() {
-    final hasFilter = _selectedAddress != null || _query.isNotEmpty;
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(
-            _selectedAddress != null ? LucideIcons.mapPin : LucideIcons.users,
-            size: 64,
-            color: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.2),
-          ),
-          const SizedBox(height: 16),
-          Text(
-            _selectedAddress != null
-                ? "No borrowers found in '$_selectedAddress'"
-                : "No borrowers found",
-            style: TextStyle(
-              color: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
-              fontSize: 16,
-            ),
-          ),
-          if (hasFilter) ...[
-            const SizedBox(height: 12),
-            TextButton.icon(
-              onPressed: () {
-                setState(() {
-                  _selectedAddress = null;
-                  _query = '';
-                  _searchCtrl.clear();
-                });
-              },
-              icon: const Icon(LucideIcons.x, size: 14),
-              label: const Text("Clear Filters"),
-              style: TextButton.styleFrom(
-                foregroundColor: AppColors.accent,
-              ),
-            ),
-          ],
-        ],
-      ),
+    final hasFilter =
+        _selectedAddress != null || _query.isNotEmpty || _filter10PlusDays;
+    final tabTitles = [
+      'No pending collections',
+      'No payments recorded today',
+      'No closed loans',
+      'No inactive borrowers',
+    ];
+    final tabSubtitles = [
+      'All active borrowers have paid today, or add a new borrower using +.',
+      'Collected payments for today will appear here.',
+      'Borrowers whose loans are fully settled appear here.',
+      'Borrowers moved to inactive storage appear here.',
+    ];
+
+    if (hasFilter) {
+      return AppEmptyState(
+        icon:
+            _selectedAddress != null ? LucideIcons.mapPin : LucideIcons.searchX,
+        title: _selectedAddress != null
+            ? "No borrowers in '$_selectedAddress'"
+            : 'No matching borrowers',
+        subtitle: 'Adjust your search query or reset active filters.',
+        actionLabel: 'Clear Filters',
+        actionIcon: LucideIcons.x,
+        onAction: _clearAllFilters,
+      );
+    }
+
+    return AppEmptyState(
+      icon: LucideIcons.users,
+      title: tabTitles[_tab],
+      subtitle: tabSubtitles[_tab],
     );
   }
 
   List<T> _collectSafe<T>(List<T> list) => List<T>.from(list);
+}
+
+class _HeaderIconButton extends StatelessWidget {
+  final String tooltip;
+  final IconData icon;
+  final bool isActive;
+  final bool showBadgeDot;
+  final VoidCallback onPressed;
+
+  const _HeaderIconButton({
+    required this.tooltip,
+    required this.icon,
+    required this.isActive,
+    required this.onPressed,
+    this.showBadgeDot = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final accent = AppColors.accentFor(isDark);
+
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: isActive
+            ? accent.withValues(alpha: isDark ? 0.18 : 0.11)
+            : AppColors.glassSurface(isDark),
+        shape: CircleBorder(
+          side: BorderSide(
+            color: isActive
+                ? accent.withValues(alpha: 0.35)
+                : AppColors.subtleBorder(isDark),
+            width: 1,
+          ),
+        ),
+        child: InkWell(
+          onTap: onPressed,
+          customBorder: const CircleBorder(),
+          child: SizedBox(
+            width: 44,
+            height: 44,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 200),
+                  transitionBuilder: (child, anim) => FadeTransition(
+                    opacity: anim,
+                    child: ScaleTransition(
+                      scale: Tween<double>(begin: 0.80, end: 1.0).animate(anim),
+                      child: child,
+                    ),
+                  ),
+                  child: Icon(
+                    icon,
+                    key: ValueKey(icon),
+                    size: 19,
+                    color: isActive ? accent : AppColors.primaryText(isDark),
+                  ),
+                ),
+                if (showBadgeDot)
+                  Positioned(
+                    right: 9,
+                    top: 9,
+                    child: Container(
+                      width: 7,
+                      height: 7,
+                      decoration: BoxDecoration(
+                        color: accent,
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: AppColors.canvasColor(isDark),
+                          width: 1,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _HeroSummaryPill extends StatelessWidget {
+  final String label;
+  final IconData icon;
+
+  const _HeroSummaryPill({
+    required this.label,
+    required this.icon,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(
+          color: Colors.white.withValues(alpha: 0.20),
+          width: 0.8,
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 12, color: Colors.white.withValues(alpha: 0.9)),
+          const SizedBox(width: 5),
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTypography.status(
+                color: Colors.white.withValues(alpha: 0.92),
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ActiveFilterPill extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final VoidCallback onRemove;
+
+  const _ActiveFilterPill({
+    required this.icon,
+    required this.label,
+    required this.onRemove,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final accent = AppColors.accentFor(isDark);
+
+    return Material(
+      color: accent.withValues(alpha: isDark ? 0.16 : 0.10),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(999),
+        side: BorderSide(
+          color: accent.withValues(alpha: 0.26),
+          width: 1,
+        ),
+      ),
+      child: InkWell(
+        onTap: onRemove,
+        borderRadius: BorderRadius.circular(999),
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 36),
+          padding: const EdgeInsets.fromLTRB(12, 6, 10, 6),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 13, color: accent),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.label(
+                    color: accent,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 6),
+              Icon(LucideIcons.x, size: 14, color: accent),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _BorrowerStatusChip extends StatelessWidget {
+  final String label;
+  final Color color;
+
+  const _BorrowerStatusChip({
+    required this.label,
+    required this.color,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: isDark ? 0.18 : 0.10),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(
+        label,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: AppTypography.status(
+          color: color,
+          fontSize: 11.0,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    );
+  }
 }
 
 class _QuickPayDialog extends StatefulWidget {
@@ -1298,16 +1982,17 @@ class _QuickPayDialogState extends State<_QuickPayDialog> {
     super.initState();
     _amountCtrl = TextEditingController();
     _amountFocus = FocusNode();
-    _selectedLoanId = widget.activeLoans.length == 1 ? widget.activeLoans.first.id : null;
+    _selectedLoanId =
+        widget.activeLoans.length == 1 ? widget.activeLoans.first.id : null;
 
     if (_selectedLoanId != null) {
       final l = widget.activeLoans.first;
       if (l.installmentDays != null && l.installmentDays! > 0) {
-        _amountCtrl.text = (l.totalDue() / l.installmentDays!).toStringAsFixed(0);
+        _amountCtrl.text =
+            (l.totalDue() / l.installmentDays!).toStringAsFixed(0);
       }
     }
 
-    // Attach keyboard once on initial build
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       if (widget.activeLoans.length == 1) {
@@ -1346,14 +2031,30 @@ class _QuickPayDialogState extends State<_QuickPayDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
     return AlertDialog(
-      title: Text('Quick Pay: ${widget.borrower.name}'),
+      title: Text(
+        'Quick Pay: ${widget.borrower.name}',
+        style: AppTypography.sectionHeading(
+          color: AppColors.primaryText(isDark),
+          fontSize: 17,
+        ),
+      ),
+      actionsOverflowButtonSpacing: 8,
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (widget.activeLoans.length > 1) ...[
-              const Text('Select Loan:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+              Text(
+                'Select Loan',
+                style: AppTypography.label(
+                  color: AppColors.secondaryText(isDark),
+                  fontSize: 13,
+                ),
+              ),
               const SizedBox(height: 8),
               RadioGroup<int>(
                 groupValue: _selectedLoanId,
@@ -1365,7 +2066,8 @@ class _QuickPayDialogState extends State<_QuickPayDialog> {
                       orElse: () => widget.activeLoans.first,
                     );
                     if (l.installmentDays != null && l.installmentDays! > 0) {
-                      _amountCtrl.text = (l.totalDue() / l.installmentDays!).toStringAsFixed(0);
+                      _amountCtrl.text = (l.totalDue() / l.installmentDays!)
+                          .toStringAsFixed(0);
                     } else {
                       _amountCtrl.text = '';
                     }
@@ -1373,30 +2075,55 @@ class _QuickPayDialogState extends State<_QuickPayDialog> {
                 },
                 child: Column(
                   children: widget.activeLoans.map((l) {
-                    final isLoanPaidToday = widget.paidTodayLoanIds.contains(l.id);
+                    final isLoanPaidToday =
+                        widget.paidTodayLoanIds.contains(l.id);
                     return RadioListTile<int>(
                       value: l.id ?? 0,
+                      contentPadding: EdgeInsets.zero,
                       title: Row(
                         children: [
-                          Text('Loan: ${fmtINR(l.loanAmount)}', style: const TextStyle(fontSize: 14)),
+                          Flexible(
+                            child: Text(
+                              'Loan: ${fmtINR(l.loanAmount)}',
+                              style: AppTypography.borrowerName(
+                                color: AppColors.primaryText(isDark),
+                                fontSize: 14.5,
+                              ),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
                           if (isLoanPaidToday) ...[
                             const SizedBox(width: 8),
-                            const Icon(LucideIcons.checkCircle, color: Colors.white, size: 14),
+                            Icon(
+                              LucideIcons.checkCircle,
+                              color: AppColors.successFor(isDark),
+                              size: 16,
+                            ),
                           ],
                         ],
                       ),
                       subtitle: Text(
                         'Date: ${DateFormat('dd MMM').format(l.loanDate)}',
-                        style: const TextStyle(fontSize: 12),
+                        style: AppTypography.secondary(
+                          color: AppColors.secondaryText(isDark),
+                          fontSize: 12,
+                        ),
                       ),
                     );
                   }).toList(),
                 ),
               ),
               const Divider(),
+              const SizedBox(height: 8),
             ],
-            const Text('Amount Received:'),
-            const SizedBox(height: 12),
+            Text(
+              'Amount Received',
+              style: AppTypography.label(
+                color: AppColors.secondaryText(isDark),
+                fontSize: 13,
+              ),
+            ),
+            const SizedBox(height: 10),
             AppTextFormField(
               controller: _amountCtrl,
               focusNode: _amountFocus,
@@ -1420,10 +2147,12 @@ class _QuickPayDialogState extends State<_QuickPayDialog> {
         ),
         ElevatedButton(
           onPressed: _selectedLoanId == null ? null : _onConfirm,
+          style: ElevatedButton.styleFrom(
+            minimumSize: const Size(110, 44),
+          ),
           child: const Text('Confirm'),
         ),
       ],
     );
   }
 }
-

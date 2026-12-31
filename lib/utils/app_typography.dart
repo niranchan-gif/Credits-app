@@ -7,7 +7,7 @@ class AppTypography {
   static const List<String> fontFamilyFallback = ['NotoSansTamil'];
   static const List<FontFeature> tabularFeatures = [FontFeature.tabularFigures()];
 
-  /// Primary hero financial amounts (30-32sp, weight 600-700, tabular numerals).
+  /// Primary hero financial amounts (30-32sp, weight 700, tabular numerals).
   static TextStyle amountHero({
     required Color color,
     FontWeight fontWeight = FontWeight.w700,
@@ -20,7 +20,7 @@ class AppTypography {
       fontSize: fontSize,
       fontWeight: fontWeight,
       color: color,
-      letterSpacing: -0.4,
+      letterSpacing: -0.45,
       height: 1.15,
     );
   }
@@ -29,7 +29,7 @@ class AppTypography {
   static TextStyle amountCard({
     required Color color,
     double fontSize = 20,
-    FontWeight fontWeight = FontWeight.w600,
+    FontWeight fontWeight = FontWeight.w700,
   }) {
     return TextStyle(
       fontFamily: fontFamily,
@@ -38,7 +38,7 @@ class AppTypography {
       fontSize: fontSize,
       fontWeight: fontWeight,
       color: color,
-      letterSpacing: -0.2,
+      letterSpacing: -0.25,
       height: 1.2,
     );
   }
@@ -46,7 +46,7 @@ class AppTypography {
   /// Right-aligned borrower list / loan row monetary amounts (15-16sp, w600).
   static TextStyle amountList({
     required Color color,
-    double fontSize = 16,
+    double fontSize = 15.5,
     FontWeight fontWeight = FontWeight.w600,
   }) {
     return TextStyle(
@@ -60,12 +60,12 @@ class AppTypography {
     );
   }
 
-  /// Screen titles (22sp, weight 600).
+  /// Screen titles (20sp, weight 600).
   static TextStyle screenTitle({required Color color}) {
     return TextStyle(
       fontFamily: fontFamily,
       fontFamilyFallback: fontFamilyFallback,
-      fontSize: 22,
+      fontSize: 20,
       fontWeight: FontWeight.w600,
       color: color,
       letterSpacing: -0.2,
@@ -73,10 +73,10 @@ class AppTypography {
     );
   }
 
-  /// Section headings (16-18sp, weight 600).
+  /// Section headings (15-17sp, weight 600).
   static TextStyle sectionHeading({
     required Color color,
-    double fontSize = 17,
+    double fontSize = 16,
   }) {
     return TextStyle(
       fontFamily: fontFamily,
@@ -84,6 +84,7 @@ class AppTypography {
       fontSize: fontSize,
       fontWeight: FontWeight.w600,
       color: color,
+      letterSpacing: -0.1,
       height: 1.3,
     );
   }
@@ -91,7 +92,7 @@ class AppTypography {
   /// Borrower names & primary list text (15-16sp, weight 600, Tamil-safe).
   static TextStyle borrowerName({
     required Color color,
-    double fontSize = 16,
+    double fontSize = 15.5,
     FontWeight fontWeight = FontWeight.w600,
   }) {
     return TextStyle(
@@ -138,11 +139,11 @@ class AppTypography {
     );
   }
 
-  /// Status indicators & badges (12sp, weight 500, tabular numerals).
+  /// Status indicators & badges (12sp, weight 600, tabular numerals).
   static TextStyle status({
     required Color color,
     double fontSize = 12,
-    FontWeight fontWeight = FontWeight.w500,
+    FontWeight fontWeight = FontWeight.w600,
   }) {
     return TextStyle(
       fontFamily: fontFamily,
@@ -155,7 +156,7 @@ class AppTypography {
     );
   }
 
-  /// Buttons & navigation labels (13-14sp, weight 500-600).
+  /// Buttons & navigation labels (13-14sp, weight 600).
   static TextStyle label({
     required Color color,
     double fontSize = 13.5,
@@ -187,7 +188,7 @@ class AppTypography {
         fontSize: 32,
         fontWeight: FontWeight.w700,
         fontFeatures: tabularFeatures,
-        letterSpacing: -0.4,
+        letterSpacing: -0.45,
         height: 1.15,
       ),
       displayMedium: base.copyWith(
@@ -200,21 +201,21 @@ class AppTypography {
       ),
       headlineMedium: base.copyWith(
         color: primaryColor,
-        fontSize: 22,
+        fontSize: 21,
         fontWeight: FontWeight.w600,
         letterSpacing: -0.2,
         height: 1.25,
       ),
       titleLarge: base.copyWith(
         color: primaryColor,
-        fontSize: 22,
+        fontSize: 20,
         fontWeight: FontWeight.w600,
         letterSpacing: -0.2,
         height: 1.25,
       ),
       titleMedium: base.copyWith(
         color: primaryColor,
-        fontSize: 17,
+        fontSize: 16,
         fontWeight: FontWeight.w600,
         height: 1.3,
       ),

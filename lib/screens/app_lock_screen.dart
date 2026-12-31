@@ -148,8 +148,8 @@ class _AppLockScreenState extends State<AppLockScreen>
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
             colors: isDark
-                ? [const Color(0xFF1A2332), const Color(0xFF0D1B2A), const Color(0xFF162031)]
-                : [const Color(0xFF1E4235), const Color(0xFF285A48), const Color(0xFF1A3A2E)],
+                ? [const Color(0xFF0A1D17), const Color(0xFF061410), const Color(0xFF0E231C)]
+                : [const Color(0xFF1F5E4B), const Color(0xFF164336), const Color(0xFF1A4E3E)],
           ),
         ),
         child: Stack(
@@ -160,20 +160,32 @@ class _AppLockScreenState extends State<AppLockScreen>
             SafeArea(
               child: FadeTransition(
                 opacity: _fadeAnimation,
-                child: Column(
-                  children: [
-                    const Spacer(flex: 2),
-                    _buildLockIcon(),
-                    const SizedBox(height: 24),
-                    _buildTitle(),
-                    const SizedBox(height: 8),
-                    _buildSubtitle(),
-                    const SizedBox(height: 48),
-                    _buildPinDots(),
-                    const Spacer(flex: 3),
-                    _buildNumpad(),
-                    const SizedBox(height: 40),
-                  ],
+                child: LayoutBuilder(
+                  builder: (context, constraints) => SingleChildScrollView(
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                      child: IntrinsicHeight(
+                        child: Column(
+                          children: [
+                            const Spacer(flex: 2),
+                            _buildLockIcon(),
+                            const SizedBox(height: 24),
+                            _buildTitle(),
+                            const SizedBox(height: 8),
+                            Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 24),
+                              child: _buildSubtitle(),
+                            ),
+                            const SizedBox(height: 40),
+                            _buildPinDots(),
+                            const Spacer(flex: 3),
+                            _buildNumpad(),
+                            const SizedBox(height: 36),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -361,30 +373,34 @@ class _AppLockScreenState extends State<AppLockScreen>
   }
 
   Widget _buildKeyBase({VoidCallback? onTap, required Widget child, bool isAction = false}) {
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 120),
-        width: 72,
-        height: 72,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: isAction
-              ? Colors.white.withValues( alpha: 0.06)
-              : Colors.white.withValues( alpha: 0.10),
-          border: Border.all(
-            color: Colors.white.withValues( alpha: isAction ? 0.08 : 0.15),
-            width: 1,
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues( alpha: 0.15),
-              blurRadius: 8,
-              offset: const Offset(0, 4),
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        customBorder: const CircleBorder(),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 120),
+          width: 72,
+          height: 72,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: isAction
+                ? Colors.white.withValues(alpha: 0.06)
+                : Colors.white.withValues(alpha: 0.10),
+            border: Border.all(
+              color: Colors.white.withValues(alpha: isAction ? 0.08 : 0.15),
+              width: 1,
             ),
-          ],
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.15),
+                blurRadius: 8,
+                offset: const Offset(0, 4),
+              ),
+            ],
+          ),
+          child: Center(child: child),
         ),
-        child: Center(child: child),
       ),
     );
   }

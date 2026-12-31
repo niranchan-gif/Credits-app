@@ -1,18 +1,23 @@
+import 'dart:math' as math;
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
-import 'package:lucide_icons/lucide_icons.dart';
 import 'package:intl/intl.dart';
+import 'package:lucide_icons/lucide_icons.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../providers/loan_provider.dart';
 import '../database/db_helper.dart';
-import '../utils/app_colors.dart';
-import '../utils/app_typography.dart';
-import '../utils/fmt.dart';
-import '../utils/date_parser.dart';
-import '../widgets/premium_card.dart';
+import '../providers/loan_provider.dart';
 import '../services/excel_export_service.dart';
 import '../utils/actions.dart';
+import '../utils/app_colors.dart';
+import '../utils/app_typography.dart';
+import '../utils/date_parser.dart';
+import '../utils/fmt.dart';
+import '../widgets/app_ui.dart';
+import '../widgets/glass_card.dart';
+import '../widgets/sliding_glass_pill_bar.dart';
 
 enum DateRangeSortOrder {
   userInputAsc,
@@ -91,12 +96,12 @@ class DateRangeReportScreen extends StatefulWidget {
   State<DateRangeReportScreen> createState() => _DateRangeReportScreenState();
 }
 
-class _DateRangeReportScreenState extends State<DateRangeReportScreen> with SingleTickerProviderStateMixin {
+class _DateRangeReportScreenState extends State<DateRangeReportScreen> {
   DateTimeRange? _selectedRange;
   bool _loading = false;
   bool _exporting = false;
   DateRangeSortOrder _sortOrder = DateRangeSortOrder.userInputAsc;
-  
+
   double _totalLent = 0.0;
   double _totalCollected = 0.0;
   double _totalExpenses = 0.0;
@@ -105,15 +110,15 @@ class _DateRangeReportScreenState extends State<DateRangeReportScreen> with Sing
   List<Map<String, dynamic>> _newBorrowers = [];
   List<Map<String, dynamic>> _closedLoans = [];
 
-  TabController? _tabController;
+  int _selectedTab = 0;
+  late final PageController _pageController;
 
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 3, vsync: this);
+    _pageController = PageController(initialPage: 0);
     _loadSavedSortOrder();
-    
-    // Default to last 30 days
+
     final now = DateTime.now();
     _selectedRange = DateTimeRange(
       start: now.subtract(const Duration(days: 30)),
@@ -127,10 +132,11 @@ class _DateRangeReportScreenState extends State<DateRangeReportScreen> with Sing
       final prefs = await SharedPreferences.getInstance();
       final saved = prefs.getString('date_range_sort_order');
       if (saved != null) {
-        final match = DateRangeSortOrder.values.cast<DateRangeSortOrder?>().firstWhere(
-          (e) => e?.name == saved,
-          orElse: () => null,
-        );
+        final match =
+            DateRangeSortOrder.values.cast<DateRangeSortOrder?>().firstWhere(
+                  (e) => e?.name == saved,
+                  orElse: () => null,
+                );
         if (match != null && mounted) {
           setState(() {
             _sortOrder = match;
@@ -143,7 +149,7 @@ class _DateRangeReportScreenState extends State<DateRangeReportScreen> with Sing
 
   @override
   void dispose() {
-    _tabController?.dispose();
+    _pageController.dispose();
     super.dispose();
   }
 
@@ -176,7 +182,8 @@ class _DateRangeReportScreenState extends State<DateRangeReportScreen> with Sing
       switch (_sortOrder) {
         case DateRangeSortOrder.userInputAsc:
           _transactions.sort((a, b) {
-            final cmp = getEffectiveCreatedAt(a).compareTo(getEffectiveCreatedAt(b));
+            final cmp =
+                getEffectiveCreatedAt(a).compareTo(getEffectiveCreatedAt(b));
             if (cmp != 0) return cmp;
             return getEffectiveId(a).compareTo(getEffectiveId(b));
           });
@@ -185,20 +192,23 @@ class _DateRangeReportScreenState extends State<DateRangeReportScreen> with Sing
             final tB = (b['created_at'] as num?)?.toInt() ?? 0;
             final cmp = tA.compareTo(tB);
             if (cmp != 0) return cmp;
-            return ((a['id'] as num?)?.toInt() ?? 0).compareTo((b['id'] as num?)?.toInt() ?? 0);
+            return ((a['id'] as num?)?.toInt() ?? 0)
+                .compareTo((b['id'] as num?)?.toInt() ?? 0);
           });
           _closedLoans.sort((a, b) {
             final dA = DateParser.safeParse(a['end_date']);
             final dB = DateParser.safeParse(b['end_date']);
             final cmp = dA.compareTo(dB);
             if (cmp != 0) return cmp;
-            return ((a['id'] as num?)?.toInt() ?? 0).compareTo((b['id'] as num?)?.toInt() ?? 0);
+            return ((a['id'] as num?)?.toInt() ?? 0)
+                .compareTo((b['id'] as num?)?.toInt() ?? 0);
           });
           break;
 
         case DateRangeSortOrder.userInputDesc:
           _transactions.sort((a, b) {
-            final cmp = getEffectiveCreatedAt(b).compareTo(getEffectiveCreatedAt(a));
+            final cmp =
+                getEffectiveCreatedAt(b).compareTo(getEffectiveCreatedAt(a));
             if (cmp != 0) return cmp;
             return getEffectiveId(b).compareTo(getEffectiveId(a));
           });
@@ -207,14 +217,16 @@ class _DateRangeReportScreenState extends State<DateRangeReportScreen> with Sing
             final tB = (b['created_at'] as num?)?.toInt() ?? 0;
             final cmp = tB.compareTo(tA);
             if (cmp != 0) return cmp;
-            return ((b['id'] as num?)?.toInt() ?? 0).compareTo((a['id'] as num?)?.toInt() ?? 0);
+            return ((b['id'] as num?)?.toInt() ?? 0)
+                .compareTo((a['id'] as num?)?.toInt() ?? 0);
           });
           _closedLoans.sort((a, b) {
             final dA = DateParser.safeParse(a['end_date']);
             final dB = DateParser.safeParse(b['end_date']);
             final cmp = dB.compareTo(dA);
             if (cmp != 0) return cmp;
-            return ((b['id'] as num?)?.toInt() ?? 0).compareTo((a['id'] as num?)?.toInt() ?? 0);
+            return ((b['id'] as num?)?.toInt() ?? 0)
+                .compareTo((a['id'] as num?)?.toInt() ?? 0);
           });
           break;
 
@@ -222,7 +234,8 @@ class _DateRangeReportScreenState extends State<DateRangeReportScreen> with Sing
           _transactions.sort((a, b) {
             final cmp = getEffectiveDate(a).compareTo(getEffectiveDate(b));
             if (cmp != 0) return cmp;
-            final timeCmp = getEffectiveCreatedAt(a).compareTo(getEffectiveCreatedAt(b));
+            final timeCmp =
+                getEffectiveCreatedAt(a).compareTo(getEffectiveCreatedAt(b));
             if (timeCmp != 0) return timeCmp;
             return getEffectiveId(a).compareTo(getEffectiveId(b));
           });
@@ -242,7 +255,8 @@ class _DateRangeReportScreenState extends State<DateRangeReportScreen> with Sing
           _transactions.sort((a, b) {
             final cmp = getEffectiveDate(b).compareTo(getEffectiveDate(a));
             if (cmp != 0) return cmp;
-            final timeCmp = getEffectiveCreatedAt(b).compareTo(getEffectiveCreatedAt(a));
+            final timeCmp =
+                getEffectiveCreatedAt(b).compareTo(getEffectiveCreatedAt(a));
             if (timeCmp != 0) return timeCmp;
             return getEffectiveId(b).compareTo(getEffectiveId(a));
           });
@@ -296,13 +310,15 @@ class _DateRangeReportScreenState extends State<DateRangeReportScreen> with Sing
     if (_selectedRange == null) return;
     setState(() => _loading = true);
     try {
-      final data = await DBHelper().getDateRangeReport(_selectedRange!.start, _selectedRange!.end);
+      final data = await DBHelper()
+          .getDateRangeReport(_selectedRange!.start, _selectedRange!.end);
       if (mounted) {
         setState(() {
-          _totalLent = data['totalLent'] as double;
-          _totalCollected = data['totalCollected'] as double;
-          _totalExpenses = data['totalExpenses'] as double;
-          _totalServiceCosts = (data['totalServiceCosts'] as num?)?.toDouble() ?? 0.0;
+          _totalLent = (data['totalLent'] as num).toDouble();
+          _totalCollected = (data['totalCollected'] as num).toDouble();
+          _totalExpenses = (data['totalExpenses'] as num).toDouble();
+          _totalServiceCosts =
+              (data['totalServiceCosts'] as num?)?.toDouble() ?? 0.0;
           _transactions = List<Map<String, dynamic>>.from(data['transactions']);
           _newBorrowers = List<Map<String, dynamic>>.from(data['newBorrowers']);
           _closedLoans = List<Map<String, dynamic>>.from(data['closedLoans']);
@@ -318,10 +334,11 @@ class _DateRangeReportScreenState extends State<DateRangeReportScreen> with Sing
   }
 
   Future<void> _pickDateRange() async {
-    final initialRange = _selectedRange ?? DateTimeRange(
-      start: DateTime.now().subtract(const Duration(days: 30)),
-      end: DateTime.now(),
-    );
+    final initialRange = _selectedRange ??
+        DateTimeRange(
+          start: DateTime.now().subtract(const Duration(days: 30)),
+          end: DateTime.now(),
+        );
     final range = await showDateRangePicker(
       context: context,
       firstDate: DateTime(2020),
@@ -331,9 +348,9 @@ class _DateRangeReportScreenState extends State<DateRangeReportScreen> with Sing
         return Theme(
           data: Theme.of(context).copyWith(
             colorScheme: Theme.of(context).colorScheme.copyWith(
-              primary: AppColors.accent,
-              onPrimary: AppColors.background,
-            ),
+                  primary: AppColors.accent,
+                  onPrimary: AppColors.background,
+                ),
           ),
           child: child!,
         );
@@ -370,10 +387,12 @@ class _DateRangeReportScreenState extends State<DateRangeReportScreen> with Sing
       );
     } catch (e) {
       if (!mounted) return;
-      messenger.showSnackBar(SnackBar(
-        content: Text('Download failed: $e'),
-        backgroundColor: AppColors.error,
-      ));
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text('Download failed: $e'),
+          backgroundColor: AppColors.error,
+        ),
+      );
     } finally {
       if (mounted) {
         setState(() => _exporting = false);
@@ -386,10 +405,12 @@ class _DateRangeReportScreenState extends State<DateRangeReportScreen> with Sing
     final id = tx['id'] as int?;
     if (id == null) return;
 
-    // Expense and service entries are protected — cannot be deleted here
     if (type == 'Expense' || type == 'Service') {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Expense/Service entries cannot be deleted from here'), backgroundColor: AppColors.warning),
+        const SnackBar(
+          content: Text('Expense/Service entries cannot be deleted from here'),
+          backgroundColor: AppColors.warning,
+        ),
       );
       return;
     }
@@ -413,7 +434,7 @@ class _DateRangeReportScreenState extends State<DateRangeReportScreen> with Sing
         ],
       ),
     );
-    if (confirm != true) return;
+    if (confirm != true || !mounted) return;
 
     try {
       final provider = context.read<LoanProvider>();
@@ -426,14 +447,20 @@ class _DateRangeReportScreenState extends State<DateRangeReportScreen> with Sing
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Transaction deleted successfully'), backgroundColor: AppColors.success),
+          const SnackBar(
+            content: Text('Transaction deleted successfully'),
+            backgroundColor: AppColors.success,
+          ),
         );
         _loadReport();
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error deleting transaction: $e'), backgroundColor: AppColors.error),
+          SnackBar(
+            content: Text('Error deleting transaction: $e'),
+            backgroundColor: AppColors.error,
+          ),
         );
       }
     }
@@ -442,7 +469,6 @@ class _DateRangeReportScreenState extends State<DateRangeReportScreen> with Sing
   Future<void> _deleteAllTransactions() async {
     if (_transactions.isEmpty) return;
 
-    // Only count deletable entries (Lent + Collected)
     final deletable = _transactions.where((tx) {
       final type = tx['type'] as String? ?? '';
       return type == 'Lent' || type == 'Collected';
@@ -450,7 +476,10 @@ class _DateRangeReportScreenState extends State<DateRangeReportScreen> with Sing
 
     if (deletable.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('No deletable transactions in this period'), backgroundColor: AppColors.warning),
+        const SnackBar(
+          content: Text('No deletable transactions in this period'),
+          backgroundColor: AppColors.warning,
+        ),
       );
       return;
     }
@@ -460,7 +489,9 @@ class _DateRangeReportScreenState extends State<DateRangeReportScreen> with Sing
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: const Text('Delete All Transactions'),
-        content: Text('This will delete ${deletable.length} transaction(s) (loans & payments). Expenses and service costs are kept.\n\nAre you sure?'),
+        content: Text(
+          'This will delete ${deletable.length} transaction(s) (loans & payments). Expenses and service costs are kept.\n\nAre you sure?',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
@@ -469,12 +500,15 @@ class _DateRangeReportScreenState extends State<DateRangeReportScreen> with Sing
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: AppColors.error),
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Delete All', style: TextStyle(color: Colors.white)),
+            child: const Text(
+              'Delete All',
+              style: TextStyle(color: Colors.white),
+            ),
           ),
         ],
       ),
     );
-    if (confirm != true) return;
+    if (confirm != true || !mounted) return;
 
     setState(() => _loading = true);
 
@@ -494,7 +528,10 @@ class _DateRangeReportScreenState extends State<DateRangeReportScreen> with Sing
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('All transactions deleted successfully'), backgroundColor: AppColors.success),
+          const SnackBar(
+            content: Text('All transactions deleted successfully'),
+            backgroundColor: AppColors.success,
+          ),
         );
         _loadReport();
       }
@@ -502,161 +539,307 @@ class _DateRangeReportScreenState extends State<DateRangeReportScreen> with Sing
       if (mounted) {
         setState(() => _loading = false);
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error deleting transactions: $e'), backgroundColor: AppColors.error),
+          SnackBar(
+            content: Text('Error deleting transactions: $e'),
+            backgroundColor: AppColors.error,
+          ),
         );
       }
     }
   }
 
+  String _formatDateRange(DateTimeRange? range) {
+    if (range == null) return 'Select date range';
+    final sameYear = range.start.year == range.end.year;
+    final startFmt =
+        DateFormat(sameYear ? 'dd MMM' : 'dd MMM yyyy').format(range.start);
+    final endFmt = DateFormat('dd MMM yyyy').format(range.end);
+    return '$startFmt – $endFmt';
+  }
+
+  void _onTabSelected(int index) {
+    if (_selectedTab == index) return;
+    setState(() => _selectedTab = index);
+    _pageController.animateToPage(
+      index,
+      duration: const Duration(milliseconds: 240),
+      curve: Curves.easeOutCubic,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final df = DateFormat('dd MMM yyyy');
-    final dateRangeStr = _selectedRange != null
-        ? '${df.format(_selectedRange!.start)} - ${df.format(_selectedRange!.end)}'
-        : 'Select Date Range';
+    final media = MediaQuery.of(context);
+    final textScale = media.textScaler.scale(1.0);
+    final horizontalPad = media.size.width < 360 ? 14.0 : 16.0;
+    final dateRangeStr = _formatDateRange(_selectedRange);
 
-    final netCashFlow = _totalCollected + _totalServiceCosts - _totalLent - _totalExpenses;
+    final netCashFlow =
+        _totalCollected + _totalServiceCosts - _totalLent - _totalExpenses;
     final totalDays = _selectedRange != null
-        ? DateTime(_selectedRange!.end.year, _selectedRange!.end.month, _selectedRange!.end.day)
-                .difference(DateTime(_selectedRange!.start.year, _selectedRange!.start.month, _selectedRange!.start.day))
-                .inDays + 1
+        ? DateTime(
+              _selectedRange!.end.year,
+              _selectedRange!.end.month,
+              _selectedRange!.end.day,
+            )
+                .difference(
+                  DateTime(
+                    _selectedRange!.start.year,
+                    _selectedRange!.start.month,
+                    _selectedRange!.start.day,
+                  ),
+                )
+                .inDays +
+            1
         : 1;
-    final dailyAvgCollection = totalDays > 0 ? (_totalCollected / totalDays) : 0.0;
+    final dailyAvgCollection =
+        totalDays > 0 ? (_totalCollected / totalDays) : 0.0;
 
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      appBar: AppBar(
-        title: const Text("Date Range Report"),
-        actions: [
-          PopupMenuButton<DateRangeSortOrder>(
-            tooltip: 'Order History',
-            icon: const Icon(LucideIcons.arrowUpDown),
-            onSelected: (order) => _changeSortOrder(order),
-            itemBuilder: (context) => [
-              _buildSortMenuItem(DateRangeSortOrder.userInputAsc, 'Input Order (As Entered)', LucideIcons.history),
-              _buildSortMenuItem(DateRangeSortOrder.userInputDesc, 'Input Order (Latest First)', LucideIcons.clock),
-              _buildSortMenuItem(DateRangeSortOrder.dateAsc, 'Date (Oldest to Newest)', LucideIcons.calendar),
-              _buildSortMenuItem(DateRangeSortOrder.dateDesc, 'Date (Newest to Oldest)', LucideIcons.calendar),
-              _buildSortMenuItem(DateRangeSortOrder.borrowerCode, 'Borrower Code', LucideIcons.hash),
-            ],
-          ),
-          IconButton(
-            tooltip: 'Delete All Transactions',
-            onPressed: _loading || _transactions.isEmpty ? null : _deleteAllTransactions,
-            icon: const Icon(LucideIcons.trash2, color: AppColors.error),
-          ),
-          IconButton(
-            tooltip: 'Download Excel Report',
-            onPressed: _loading || _exporting ? null : _downloadReport,
-            icon: _exporting
-                ? const SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+      body: Column(
+        children: [
+          _buildHeader(isDark, media, horizontalPad),
+          Expanded(
+            child: _loading
+                ? Column(
+                    children: [
+                      _buildDateSelector(dateRangeStr, isDark, horizontalPad),
+                      const Expanded(
+                        child: AppLoadingState(message: 'Loading report...'),
+                      ),
+                    ],
                   )
-                : const Icon(LucideIcons.download),
-          ),
-          const SizedBox(width: 8),
-        ],
-      ),
-      body: _loading
-          ? Column(
-              children: [
-                _buildDateSelector(dateRangeStr),
-                const Expanded(child: Center(child: CircularProgressIndicator(color: AppColors.accent))),
-              ],
-            )
-          : NestedScrollView(
-              headerSliverBuilder: (context, innerBoxIsScrolled) {
-                return [
-                  SliverToBoxAdapter(
-                    child: Column(
-                      children: [
-                        _buildDateSelector(dateRangeStr),
-                        // Summary Dashboard Area
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                : NestedScrollView(
+                    physics: const BouncingScrollPhysics(),
+                    headerSliverBuilder: (context, innerBoxIsScrolled) {
+                      return [
+                        SliverToBoxAdapter(
                           child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              Row(
-                                children: [
-                                  _statCard("Total Lent", fmtINR(_totalLent), LucideIcons.arrowUpRight, AppColors.warning),
-                                  const SizedBox(width: 12),
-                                  _statCard("Collected", fmtINR(_totalCollected), LucideIcons.arrowDownLeft, AppColors.success),
-                                ],
+                              _buildDateSelector(
+                                dateRangeStr,
+                                isDark,
+                                horizontalPad,
                               ),
-                              const SizedBox(height: 12),
-                              Row(
-                                children: [
-                                  _statCard("Expenses", fmtINR(_totalExpenses), LucideIcons.receipt, AppColors.error),
-                                  const SizedBox(width: 12),
-                                  _statCard("Service Cost", fmtINR(_totalServiceCosts), LucideIcons.wrench, AppColors.warning),
-                                ],
+                              Padding(
+                                padding: EdgeInsets.symmetric(
+                                  horizontal: horizontalPad,
+                                ),
+                                child: _buildCashFlowPanel(
+                                  isDark: isDark,
+                                  textScale: textScale,
+                                  netCashFlow: netCashFlow,
+                                ),
                               ),
-                              const SizedBox(height: 12),
-                              Row(
-                                children: [
-                                  _statCard("Net Cash Flow", fmtINR(netCashFlow), LucideIcons.wallet,
-                                      netCashFlow >= 0 ? AppColors.success : AppColors.error),
-                                  const SizedBox(width: 12),
-                                  _statCard("New Borrowers", "${_newBorrowers.length}", LucideIcons.userPlus, AppColors.info),
-                                ],
+                              const SizedBox(height: 18),
+                              Padding(
+                                padding: EdgeInsets.symmetric(
+                                  horizontal: horizontalPad,
+                                ),
+                                child: _buildPeriodStatsStrip(
+                                  isDark: isDark,
+                                  textScale: textScale,
+                                  dailyAvgCollection: dailyAvgCollection,
+                                ),
                               ),
-                              const SizedBox(height: 12),
-                              Row(
-                                children: [
-                                  _statCard("Closed Loans", "${_closedLoans.length}", LucideIcons.checkSquare, AppColors.success),
-                                  const SizedBox(width: 12),
-                                  _statCard("Daily Avg Collection", fmtINR(dailyAvgCollection), LucideIcons.trendingUp, const Color(0xFF0D9488)),
-                                ],
-                              ),
+                              const SizedBox(height: 14),
                             ],
                           ),
                         ),
-                        const SizedBox(height: 6),
+                        SliverPersistentHeader(
+                          pinned: true,
+                          delegate: _SlidingPillHeaderDelegate(
+                            horizontalPad: horizontalPad,
+                            height: 60.0 +
+                                ((textScale - 1.0).clamp(0.0, 0.8) * 14.0),
+                            child: SlidingGlassPillBar(
+                              height: 46,
+                              borderRadius: 999,
+                              blur: 14,
+                              selectedIndex: _selectedTab,
+                              onChanged: _onTabSelected,
+                              labelFontSize: 13,
+                              items: const [
+                                SlidingGlassPillItem(label: 'Transactions'),
+                                SlidingGlassPillItem(label: 'New borrowers'),
+                                SlidingGlassPillItem(label: 'Closed loans'),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ];
+                    },
+                    body: PageView(
+                      controller: _pageController,
+                      onPageChanged: (index) {
+                        if (_selectedTab != index) {
+                          setState(() => _selectedTab = index);
+                        }
+                      },
+                      children: [
+                        _buildTransactionsList(
+                          isDark,
+                          horizontalPad,
+                          media.padding.bottom,
+                        ),
+                        _buildNewBorrowersList(
+                          isDark,
+                          horizontalPad,
+                          media.padding.bottom,
+                        ),
+                        _buildClosedLoansList(
+                          isDark,
+                          horizontalPad,
+                          media.padding.bottom,
+                        ),
                       ],
                     ),
                   ),
-                  SliverPersistentHeader(
-                    pinned: true,
-                    delegate: _SliverAppBarDelegate(
-                      TabBar(
-                        controller: _tabController,
-                        labelColor: AppColors.accent,
-                        unselectedLabelColor: isDark
-                            ? Colors.white.withValues(alpha: 0.75)
-                            : const Color(0xFF475569),
-                        labelStyle: const TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 14,
-                        ),
-                        unselectedLabelStyle: const TextStyle(
-                          fontWeight: FontWeight.w600,
-                          fontSize: 14,
-                        ),
-                        indicatorColor: AppColors.accent,
-                        indicatorWeight: 3,
-                        indicatorSize: TabBarIndicatorSize.tab,
-                        tabs: const [
-                          Tab(text: "Transactions"),
-                          Tab(text: "New Borrowers"),
-                          Tab(text: "Closed Loans"),
-                        ],
-                      ),
-                    ),
-                  ),
-                ];
-              },
-              body: TabBarView(
-                controller: _tabController,
-                children: [
-                  _buildTransactionsList(),
-                  _buildNewBorrowersList(),
-                  _buildClosedLoansList(),
-                ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildHeader(
+    bool isDark,
+    MediaQueryData media,
+    double horizontalPad,
+  ) {
+    final accent = AppColors.accentFor(isDark);
+    final errColor = AppColors.errorFor(isDark);
+
+    Widget glassActionCircle({
+      required Widget child,
+    }) {
+      return GlassCard(
+        borderRadius: 999,
+        blur: 14,
+        color: isDark
+            ? AppColors.cardSurface(true)
+            : Colors.white.withValues(alpha: 0.72),
+        border: Border.all(
+          color: isDark
+              ? AppColors.subtleBorder(true)
+              : Colors.white.withValues(alpha: 0.90),
+        ),
+        child: SizedBox(width: 40, height: 40, child: Center(child: child)),
+      );
+    }
+
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        horizontalPad - 4,
+        media.padding.top + 8,
+        horizontalPad,
+        6,
+      ),
+      child: Row(
+        children: [
+          IconButton(
+            tooltip: 'Back',
+            onPressed: () => Navigator.pop(context),
+            constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+            icon: Icon(
+              LucideIcons.arrowLeft,
+              size: 20,
+              color: accent,
+            ),
+          ),
+          const SizedBox(width: 2),
+          Expanded(
+            child: Text(
+              'Date range report',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTypography.screenTitle(
+                color: AppColors.primaryText(isDark),
+              ).copyWith(
+                fontSize: 19.5,
+                fontWeight: FontWeight.w700,
               ),
             ),
+          ),
+          const SizedBox(width: 6),
+          glassActionCircle(
+            child: PopupMenuButton<DateRangeSortOrder>(
+              tooltip: 'Order History',
+              padding: EdgeInsets.zero,
+              icon: Icon(LucideIcons.arrowUpDown, size: 17, color: accent),
+              onSelected: _changeSortOrder,
+              itemBuilder: (context) => [
+                _buildSortMenuItem(
+                  DateRangeSortOrder.userInputAsc,
+                  'Input Order (As Entered)',
+                  LucideIcons.history,
+                ),
+                _buildSortMenuItem(
+                  DateRangeSortOrder.userInputDesc,
+                  'Input Order (Latest First)',
+                  LucideIcons.clock,
+                ),
+                _buildSortMenuItem(
+                  DateRangeSortOrder.dateAsc,
+                  'Date (Oldest to Newest)',
+                  LucideIcons.calendar,
+                ),
+                _buildSortMenuItem(
+                  DateRangeSortOrder.dateDesc,
+                  'Date (Newest to Oldest)',
+                  LucideIcons.calendar,
+                ),
+                _buildSortMenuItem(
+                  DateRangeSortOrder.borrowerCode,
+                  'Borrower Code',
+                  LucideIcons.hash,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 6),
+          Tooltip(
+            message: 'Delete All Transactions',
+            child: InkWell(
+              borderRadius: BorderRadius.circular(999),
+              onTap: _loading || _transactions.isEmpty
+                  ? null
+                  : _deleteAllTransactions,
+              child: glassActionCircle(
+                child: Icon(
+                  LucideIcons.trash2,
+                  size: 17,
+                  color: _loading || _transactions.isEmpty
+                      ? errColor.withValues(alpha: 0.35)
+                      : errColor,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 6),
+          Tooltip(
+            message: 'Download Excel Report',
+            child: InkWell(
+              borderRadius: BorderRadius.circular(999),
+              onTap: _loading || _exporting ? null : _downloadReport,
+              child: glassActionCircle(
+                child: _exporting
+                    ? SizedBox(
+                        width: 17,
+                        height: 17,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: accent,
+                        ),
+                      )
+                    : Icon(LucideIcons.download, size: 17, color: accent),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -673,7 +856,9 @@ class _DateRangeReportScreenState extends State<DateRangeReportScreen> with Sing
           Icon(
             icon,
             size: 18,
-            color: isSelected ? AppColors.accent : Theme.of(context).colorScheme.onSurfaceVariant,
+            color: isSelected
+                ? AppColors.accent
+                : Theme.of(context).colorScheme.onSurfaceVariant,
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -685,87 +870,54 @@ class _DateRangeReportScreenState extends State<DateRangeReportScreen> with Sing
               ),
             ),
           ),
-          if (isSelected) const Icon(LucideIcons.check, size: 16, color: AppColors.accent),
+          if (isSelected)
+            const Icon(LucideIcons.check, size: 16, color: AppColors.accent),
         ],
       ),
     );
   }
 
-  Widget _buildDateSelector(String dateRangeStr) {
+  Widget _buildDateSelector(
+    String dateRangeStr,
+    bool isDark,
+    double horizontalPad,
+  ) {
+    final accent = AppColors.accentFor(isDark);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
-      child: InkWell(
-        onTap: _pickDateRange,
-        borderRadius: BorderRadius.circular(16),
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
-          decoration: BoxDecoration(
-            color: Theme.of(context).colorScheme.surface,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: Theme.of(context).dividerColor.withValues(alpha: 0.1)),
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Row(
-                children: [
-                  Icon(LucideIcons.calendar, color: Theme.of(context).colorScheme.primary, size: 20),
-                  const SizedBox(width: 12),
-                  Text(
-                    dateRangeStr,
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-                  ),
-                ],
-              ),
-              Icon(LucideIcons.chevronDown, color: Theme.of(context).colorScheme.onSurfaceVariant, size: 16),
-            ],
-          ),
+      padding: EdgeInsets.fromLTRB(horizontalPad, 6, horizontalPad, 14),
+      child: GlassCard(
+        borderRadius: 999,
+        blur: 16,
+        color: isDark
+            ? AppColors.cardSurface(true)
+            : Colors.white.withValues(alpha: 0.70),
+        border: Border.all(
+          color: isDark
+              ? AppColors.subtleBorder(true)
+              : Colors.white.withValues(alpha: 0.90),
         ),
-      ),
-    );
-  }
-
-  Widget _statCard(String label, String value, IconData icon, Color color) {
-    return Expanded(
-      child: PremiumCard(
-        padding: const EdgeInsets.all(12),
+        onTap: _pickDateRange,
+        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
         child: Row(
           children: [
-            Container(
-              padding: const EdgeInsets.all(6),
-              decoration: BoxDecoration(
-                color: color.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Icon(icon, color: color, size: 16),
-            ),
+            Icon(LucideIcons.calendar, color: accent, size: 18),
             const SizedBox(width: 10),
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      value,
-                      style: AppTypography.amountList(
-                        color: Theme.of(context).colorScheme.onSurface,
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                  Text(
-                    label,
-                    style: AppTypography.secondary(
-                      fontSize: 12,
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ],
+              child: Text(
+                dateRangeStr,
+                style: AppTypography.label(
+                  color: AppColors.primaryText(isDark),
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
               ),
+            ),
+            Icon(
+              LucideIcons.chevronDown,
+              color: AppColors.secondaryText(isDark),
+              size: 17,
             ),
           ],
         ),
@@ -773,242 +925,856 @@ class _DateRangeReportScreenState extends State<DateRangeReportScreen> with Sing
     );
   }
 
-  Widget _buildTransactionsList() {
+  Widget _buildCashFlowPanel({
+    required bool isDark,
+    required double textScale,
+    required double netCashFlow,
+  }) {
+    final accent = AppColors.accentFor(isDark);
+    final collectedColor =
+        isDark ? AppColors.accentLight : const Color(0xFF1F6E43);
+    final lentColor =
+        isDark ? const Color(0xFFFBBF24) : const Color(0xFFF4B643);
+    final trackColor = isDark
+        ? Colors.white.withValues(alpha: 0.09)
+        : accent.withValues(alpha: 0.10);
+
+    final safeCollected = _totalCollected.clamp(0.0, double.infinity);
+    final safeLent = _totalLent.clamp(0.0, double.infinity);
+    final maxFlow = math.max(safeCollected, safeLent);
+    final collectedRatio =
+        maxFlow > 0 ? (safeCollected / maxFlow).clamp(0.0, 1.0) : 0.0;
+    final lentRatio = maxFlow > 0 ? (safeLent / maxFlow).clamp(0.0, 1.0) : 0.0;
+    final lentPct = (lentRatio * 100).round();
+
+    final String formattedNet;
+    final Color netColor;
+    if (netCashFlow > 0) {
+      formattedNet = '+${fmtINR(netCashFlow)}';
+      netColor = accent;
+    } else if (netCashFlow < 0) {
+      formattedNet = '– ${fmtINR(netCashFlow.abs())}';
+      netColor = AppColors.errorFor(isDark);
+    } else {
+      formattedNet = fmtINR(0);
+      netColor = AppColors.primaryText(isDark);
+    }
+
+    const sculptedRadius = BorderRadius.only(
+      topLeft: Radius.circular(26),
+      topRight: Radius.circular(64),
+      bottomLeft: Radius.circular(28),
+      bottomRight: Radius.circular(28),
+    );
+
+    final dividerColor = isDark
+        ? Colors.white.withValues(alpha: 0.10)
+        : accent.withValues(alpha: 0.12);
+
+    return RepaintBoundary(
+      child: ClipRRect(
+        borderRadius: sculptedRadius,
+        child: BackdropFilter(
+          filter: ImageFilter.blur(
+            sigmaX: 18,
+            sigmaY: 18,
+            tileMode: TileMode.decal,
+          ),
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
+            decoration: BoxDecoration(
+              borderRadius: sculptedRadius,
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: isDark
+                    ? [
+                        const Color(0xFF1B3028).withValues(alpha: 0.68),
+                        const Color(0xFF11201B).withValues(alpha: 0.56),
+                      ]
+                    : [
+                        Colors.white.withValues(alpha: 0.78),
+                        const Color(0xFFE7F3EC).withValues(alpha: 0.62),
+                      ],
+              ),
+              border: Border.all(
+                color: isDark
+                    ? Colors.white.withValues(alpha: 0.16)
+                    : Colors.white.withValues(alpha: 0.90),
+                width: 1.1,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: const Color(0xFF0F241D)
+                      .withValues(alpha: isDark ? 0.20 : 0.045),
+                  blurRadius: 18,
+                  offset: const Offset(0, 6),
+                ),
+              ],
+            ),
+            child: TweenAnimationBuilder<double>(
+              tween: Tween<double>(begin: 0, end: 1),
+              duration: const Duration(milliseconds: 580),
+              curve: Curves.easeOutCubic,
+              builder: (context, progress, _) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Net cash flow',
+                      style: AppTypography.secondary(
+                        color: AppColors.secondaryText(isDark),
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        formattedNet,
+                        maxLines: 1,
+                        style: AppTypography.amountHero(
+                          color: netColor,
+                          fontSize: 31,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    _buildComparisonBar(
+                      isDark: isDark,
+                      label: 'Collected',
+                      amountText: fmtINR(_totalCollected),
+                      ratio: collectedRatio * progress,
+                      barColor: collectedColor,
+                      trackColor: trackColor,
+                    ),
+                    const SizedBox(height: 12),
+                    _buildComparisonBar(
+                      isDark: isDark,
+                      label: 'Total lent',
+                      amountText: fmtINR(_totalLent),
+                      ratio: lentRatio * progress,
+                      barColor: lentColor,
+                      trackColor: trackColor,
+                      percentageLabel:
+                          maxFlow > 0 && lentRatio > 0 ? '$lentPct%' : null,
+                      showPercentInside: lentRatio >= 0.22,
+                    ),
+                    const SizedBox(height: 16),
+                    Divider(height: 1, thickness: 1, color: dividerColor),
+                    const SizedBox(height: 14),
+                    LayoutBuilder(
+                      builder: (context, constraints) {
+                        final stackCosts =
+                            constraints.maxWidth < 240 || textScale >= 1.55;
+                        final expCol = Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Expenses',
+                              style: AppTypography.secondary(
+                                color: AppColors.secondaryText(isDark),
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                            const SizedBox(height: 3),
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerLeft,
+                              child: Text(
+                                fmtINR(_totalExpenses),
+                                style: AppTypography.amountCard(
+                                  color: accent,
+                                  fontSize: 19,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                          ],
+                        );
+                        final srvCol = Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Service cost',
+                              style: AppTypography.secondary(
+                                color: AppColors.secondaryText(isDark),
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                            const SizedBox(height: 3),
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerLeft,
+                              child: Text(
+                                fmtINR(_totalServiceCosts),
+                                style: AppTypography.amountCard(
+                                  color: accent,
+                                  fontSize: 19,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                          ],
+                        );
+
+                        if (stackCosts) {
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              expCol,
+                              const SizedBox(height: 10),
+                              srvCol,
+                            ],
+                          );
+                        }
+
+                        return Row(
+                          children: [
+                            Expanded(child: expCol),
+                            Container(
+                              width: 1,
+                              height: 36,
+                              margin:
+                                  const EdgeInsets.symmetric(horizontal: 14),
+                              color: dividerColor,
+                            ),
+                            Expanded(child: srvCol),
+                          ],
+                        );
+                      },
+                    ),
+                  ],
+                );
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildComparisonBar({
+    required bool isDark,
+    required String label,
+    required String amountText,
+    required double ratio,
+    required Color barColor,
+    required Color trackColor,
+    String? percentageLabel,
+    bool showPercentInside = false,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Row(
+                children: [
+                  Flexible(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.secondary(
+                        color: AppColors.secondaryText(isDark),
+                        fontSize: 13,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                  if (percentageLabel != null && !showPercentInside) ...[
+                    const SizedBox(width: 6),
+                    Text(
+                      percentageLabel,
+                      style: AppTypography.status(
+                        color: AppColors.secondaryText(isDark),
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              amountText,
+              style: AppTypography.amountList(
+                color: AppColors.primaryText(isDark),
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final fillWidth = constraints.maxWidth * ratio.clamp(0.0, 1.0);
+            return Container(
+              width: constraints.maxWidth,
+              height: showPercentInside ? 17 : 13,
+              decoration: BoxDecoration(
+                color: trackColor,
+                borderRadius: BorderRadius.circular(999),
+              ),
+              alignment: Alignment.centerLeft,
+              child: fillWidth <= 0
+                  ? const SizedBox.shrink()
+                  : Container(
+                      width: fillWidth,
+                      height: double.infinity,
+                      decoration: BoxDecoration(
+                        color: barColor,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      alignment: Alignment.center,
+                      child: showPercentInside &&
+                              percentageLabel != null &&
+                              fillWidth >= 34
+                          ? Text(
+                              percentageLabel,
+                              maxLines: 1,
+                              style: AppTypography.status(
+                                color: const Color(0xFF1E1A12),
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            )
+                          : null,
+                    ),
+            );
+          },
+        ),
+      ],
+    );
+  }
+
+  Widget _buildPeriodStatsStrip({
+    required bool isDark,
+    required double textScale,
+    required double dailyAvgCollection,
+  }) {
+    final accent = AppColors.accentFor(isDark);
+    final dividerColor = isDark
+        ? Colors.white.withValues(alpha: 0.12)
+        : accent.withValues(alpha: 0.14);
+
+    Widget statCol(String label, String value) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppTypography.secondary(
+              color: AppColors.secondaryText(isDark),
+              fontSize: 12,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+          const SizedBox(height: 4),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              value,
+              maxLines: 1,
+              style: AppTypography.amountCard(
+                color: accent,
+                fontSize: 19.5,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+
+    return GlassCard(
+      borderRadius: 20,
+      blur: 16,
+      color: isDark
+          ? AppColors.cardSurface(true)
+          : Colors.white.withValues(alpha: 0.72),
+      border: Border.all(
+        color: isDark
+            ? AppColors.subtleBorder(true)
+            : Colors.white.withValues(alpha: 0.90),
+      ),
+      boxShadow: [
+        BoxShadow(
+          color:
+              const Color(0xFF0F241D).withValues(alpha: isDark ? 0.18 : 0.04),
+          blurRadius: 16,
+          offset: const Offset(0, 6),
+        ),
+      ],
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final wrapRows = constraints.maxWidth < 260 || textScale >= 1.55;
+          if (wrapRows) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child:
+                          statCol('New borrowers', '${_newBorrowers.length}'),
+                    ),
+                    Container(
+                      width: 1,
+                      height: 36,
+                      margin: const EdgeInsets.symmetric(horizontal: 10),
+                      color: dividerColor,
+                    ),
+                    Expanded(
+                      child: statCol('Closed loans', '${_closedLoans.length}'),
+                    ),
+                  ],
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  child: Divider(height: 1, thickness: 1, color: dividerColor),
+                ),
+                statCol('Daily avg. collection', fmtINR(dailyAvgCollection)),
+              ],
+            );
+          }
+
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Expanded(
+                flex: 9,
+                child: statCol('New borrowers', '${_newBorrowers.length}'),
+              ),
+              Container(
+                width: 1,
+                height: 36,
+                margin: const EdgeInsets.symmetric(horizontal: 10),
+                color: dividerColor,
+              ),
+              Expanded(
+                flex: 8,
+                child: statCol('Closed loans', '${_closedLoans.length}'),
+              ),
+              Container(
+                width: 1,
+                height: 36,
+                margin: const EdgeInsets.symmetric(horizontal: 10),
+                color: dividerColor,
+              ),
+              Expanded(
+                flex: 12,
+                child: statCol(
+                    'Daily avg. collection', fmtINR(dailyAvgCollection)),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildTransactionsList(
+    bool isDark,
+    double horizontalPad,
+    double bottomPad,
+  ) {
     if (_transactions.isEmpty) {
-      return Center(
-        child: Text(
-          "No transactions recorded in this period",
-          style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.5)),
+      return const SingleChildScrollView(
+        child: AppEmptyState(
+          icon: LucideIcons.receipt,
+          title: 'No transactions',
+          subtitle: 'No transactions recorded in this date range.',
         ),
       );
     }
-    return ListView.builder(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 40),
-      itemCount: _transactions.length,
-      itemBuilder: (context, index) {
-        final tx = _transactions[index];
-        final type = tx['type'] as String? ?? '';
-        final amount = (tx['amount'] as num?)?.toDouble() ?? 0.0;
-        final dateStr = tx['date'] as String? ?? '';
-        final borrowerName = tx['borrower_name'] as String? ?? '';
-        String borrowerCode = tx['borrower_code'] as String? ?? '';
-        if (borrowerCode.contains('_del_')) {
-          borrowerCode = borrowerCode.split('_del_').first;
-        }
 
-        DateTime? date;
-        try {
-          date = DateParser.safeParse(dateStr);
-          final createdAt = tx['created_at'];
-          if (createdAt is int && createdAt > 0 && date.hour == 0 && date.minute == 0 && date.second == 0) {
-            final createdDt = DateTime.fromMillisecondsSinceEpoch(createdAt);
-            if (createdDt.year == date.year && createdDt.month == date.month && createdDt.day == date.day) {
-              date = createdDt;
-            }
+    final accent = AppColors.accentFor(isDark);
+    final dividerColor = isDark
+        ? Colors.white.withValues(alpha: 0.08)
+        : accent.withValues(alpha: 0.10);
+    final dfDayHeader = DateFormat('dd MMM yyyy');
+    final dfTime = DateFormat('h:mm a');
+
+    // Group consecutive rows by formatted day header while keeping sort order.
+    final entries = <Widget>[];
+    String? activeDay;
+    List<Widget> currentGroupRows = [];
+
+    void flushGroup() {
+      if (activeDay == null || currentGroupRows.isEmpty) return;
+      if (entries.isNotEmpty) {
+        entries.add(const SizedBox(height: 14));
+      }
+      entries.add(
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+              decoration: BoxDecoration(
+                color: isDark
+                    ? Colors.white.withValues(alpha: 0.08)
+                    : Colors.white.withValues(alpha: 0.68),
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: Text(
+                activeDay,
+                style: AppTypography.label(
+                  color: AppColors.primaryText(isDark),
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      entries.add(
+        GlassCard(
+          borderRadius: 20,
+          blur: 14,
+          color: isDark
+              ? AppColors.cardSurface(true)
+              : Colors.white.withValues(alpha: 0.72),
+          border: Border.all(
+            color: isDark
+                ? AppColors.subtleBorder(true)
+                : Colors.white.withValues(alpha: 0.90),
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: const Color(0xFF0F241D)
+                  .withValues(alpha: isDark ? 0.16 : 0.035),
+              blurRadius: 14,
+              offset: const Offset(0, 4),
+            ),
+          ],
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: currentGroupRows,
+          ),
+        ),
+      );
+      currentGroupRows = [];
+    }
+
+    for (int i = 0; i < _transactions.length; i++) {
+      final tx = _transactions[i];
+      final dateStr = tx['date'] as String? ?? '';
+      DateTime? date;
+      bool hasTime = false;
+      try {
+        date = DateParser.safeParse(dateStr);
+        hasTime = !(date.hour == 0 && date.minute == 0 && date.second == 0);
+        final createdAt = tx['created_at'];
+        if (!hasTime && createdAt is int && createdAt > 0) {
+          final createdDt = DateTime.fromMillisecondsSinceEpoch(createdAt);
+          if (createdDt.year == date.year &&
+              createdDt.month == date.month &&
+              createdDt.day == date.day) {
+            date = createdDt;
+            hasTime = true;
           }
-        } catch (_) {}
-
-        IconData icon;
-        Color color;
-        String sign;
-        if (type == 'Lent') {
-          icon = LucideIcons.arrowUpRight;
-          color = AppColors.warning;
-          sign = "-";
-        } else if (type == 'Collected') {
-          icon = LucideIcons.arrowDownLeft;
-          color = AppColors.success;
-          sign = "+";
-        } else if (type == 'Service') {
-          icon = LucideIcons.wrench;
-          color = AppColors.success;
-          sign = "+";
-        } else {
-          icon = LucideIcons.receipt;
-          color = AppColors.error;
-          sign = "-";
         }
+      } catch (_) {}
 
-        final dfWithTime = DateFormat('dd MMM, hh:mm a');
-        final dfDateOnly = DateFormat('dd MMM yyyy');
-        final formattedDate = date != null
-            ? ((date.hour == 0 && date.minute == 0 && date.second == 0) ? dfDateOnly.format(date) : dfWithTime.format(date))
-            : dateStr;
+      final dayLabel = date != null ? dfDayHeader.format(date) : dateStr;
+      final timeLabel = date != null
+          ? (hasTime ? dfTime.format(date) : dfDayHeader.format(date))
+          : dateStr;
 
-        return Container(
-          margin: const EdgeInsets.only(bottom: 8),
-          child: PremiumCard(
-            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 14),
-            child: Row(
+      if (dayLabel != activeDay) {
+        flushGroup();
+        activeDay = dayLabel;
+      } else {
+        currentGroupRows.add(
+          Divider(height: 1, thickness: 1, color: dividerColor),
+        );
+      }
+
+      currentGroupRows.add(
+        _buildLedgerRow(
+          tx: tx,
+          timeLabel: timeLabel,
+          isDark: isDark,
+        ),
+      );
+    }
+    flushGroup();
+
+    return ListView(
+      padding: EdgeInsets.fromLTRB(
+        horizontalPad,
+        8,
+        horizontalPad,
+        math.max(bottomPad + 24, 36),
+      ),
+      children: entries,
+    );
+  }
+
+  Widget _buildLedgerRow({
+    required Map<String, dynamic> tx,
+    required String timeLabel,
+    required bool isDark,
+  }) {
+    final type = tx['type'] as String? ?? '';
+    final amount = (tx['amount'] as num?)?.toDouble() ?? 0.0;
+    final borrowerName = tx['borrower_name'] as String? ?? '';
+    String borrowerCode = tx['borrower_code'] as String? ?? '';
+    if (borrowerCode.contains('_del_')) {
+      borrowerCode = borrowerCode.split('_del_').first;
+    }
+
+    final IconData icon;
+    final Color color;
+    final Color iconBg;
+    final String sign;
+
+    if (type == 'Lent') {
+      icon = LucideIcons.arrowUp;
+      color = isDark ? const Color(0xFFFBBF24) : const Color(0xFFD98218);
+      iconBg = isDark
+          ? const Color(0xFFFBBF24).withValues(alpha: 0.16)
+          : const Color(0xFFFDEFD5);
+      sign = '– ';
+    } else if (type == 'Collected') {
+      icon = LucideIcons.arrowDown;
+      color = isDark ? AppColors.accentLight : const Color(0xFF1F6E43);
+      iconBg = isDark
+          ? AppColors.accentLight.withValues(alpha: 0.16)
+          : const Color(0xFFD9F0E3);
+      sign = '+';
+    } else if (type == 'Service') {
+      icon = LucideIcons.wrench;
+      color = AppColors.successFor(isDark);
+      iconBg = color.withValues(alpha: 0.14);
+      sign = '+';
+    } else {
+      icon = LucideIcons.receipt;
+      color = AppColors.errorFor(isDark);
+      iconBg = color.withValues(alpha: 0.14);
+      sign = '– ';
+    }
+
+    final title = borrowerCode.isNotEmpty
+        ? '$borrowerCode · $borrowerName'
+        : borrowerName;
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      child: Row(
+        children: [
+          Container(
+            width: 34,
+            height: 34,
+            decoration: BoxDecoration(
+              color: iconBg,
+              shape: BoxShape.circle,
+            ),
+            child: Icon(icon, color: color, size: 16),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Container(
-                  padding: const EdgeInsets.all(6),
-                  decoration: BoxDecoration(
-                    color: color.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Icon(icon, color: color, size: 16),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          if (borrowerCode.isNotEmpty) ...[
-                            Text(
-                              "[$borrowerCode] ",
-                              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: AppColors.accent),
-                            ),
-                          ],
-                          Expanded(
-                            child: Text(
-                              borrowerName,
-                              style: AppTypography.borrowerName(
-                                color: Theme.of(context).colorScheme.onSurface,
-                                fontSize: 14,
-                                fontWeight: FontWeight.w600,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        formattedDate,
-                        style: AppTypography.secondary(
-                          color: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
-                          fontSize: 11.5,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
                 Text(
-                  "$sign${fmtINR(amount)}",
-                  style: AppTypography.amountList(
-                    color: color,
-                    fontSize: 14,
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.borrowerName(
+                    color: AppColors.primaryText(isDark),
+                    fontSize: 14.5,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
-                const SizedBox(width: 8),
-                IconButton(
-                  icon: const Icon(LucideIcons.trash2, color: AppColors.error, size: 18),
-                  onPressed: () => _deleteTransaction(tx),
-                  splashRadius: 20,
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                const SizedBox(height: 2),
+                Text(
+                  timeLabel,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.secondary(
+                    color: AppColors.secondaryText(isDark),
+                    fontSize: 12,
+                  ),
                 ),
               ],
             ),
           ),
-        );
-      },
+          const SizedBox(width: 8),
+          Text(
+            '$sign${fmtINR(amount)}',
+            textAlign: TextAlign.right,
+            style: AppTypography.amountList(
+              color: color,
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          AppIconAction(
+            icon: LucideIcons.trash2,
+            iconSize: 16,
+            color: AppColors.errorFor(isDark).withValues(alpha: 0.85),
+            tooltip: 'Delete transaction',
+            onPressed: () => _deleteTransaction(tx),
+          ),
+        ],
+      ),
     );
   }
 
-  Widget _buildNewBorrowersList() {
+  Widget _buildNewBorrowersList(
+    bool isDark,
+    double horizontalPad,
+    double bottomPad,
+  ) {
     if (_newBorrowers.isEmpty) {
-      return Center(
-        child: Text(
-          "No new borrowers added in this period",
-          style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.5)),
+      return const SingleChildScrollView(
+        child: AppEmptyState(
+          icon: LucideIcons.userPlus,
+          title: 'No new borrowers',
+          subtitle: 'No new borrowers added in this date range.',
         ),
       );
     }
-    return ListView.builder(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 40),
+    final accent = AppColors.accentFor(isDark);
+    final dividerColor = isDark
+        ? Colors.white.withValues(alpha: 0.08)
+        : accent.withValues(alpha: 0.10);
+    final df = DateFormat('dd MMM yyyy, h:mm a');
+
+    return ListView.separated(
+      padding: EdgeInsets.fromLTRB(
+        horizontalPad,
+        10,
+        horizontalPad,
+        math.max(bottomPad + 24, 36),
+      ),
       itemCount: _newBorrowers.length,
+      separatorBuilder: (_, __) =>
+          Divider(height: 1, thickness: 1, color: dividerColor),
       itemBuilder: (context, index) {
         final b = _newBorrowers[index];
         final name = b['name'] as String? ?? '';
         final code = b['borrower_code'] as String? ?? '';
         final phone = b['phone'] as String? ?? '';
-        final address = b['address'] as String? ?? '-';
+        final address = b['address'] as String? ?? '';
         final addedEpoch = b['created_at'] as int? ?? 0;
-        
         final addedDate = DateTime.fromMillisecondsSinceEpoch(addedEpoch);
-        final df = DateFormat('dd MMM yyyy, hh:mm a');
 
-        return Container(
-          margin: const EdgeInsets.only(bottom: 8),
-          child: PremiumCard(
-            padding: const EdgeInsets.all(12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-                          decoration: BoxDecoration(
-                            color: AppColors.accent.withValues(alpha: 0.1),
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: Text(
-                            code,
-                            style: const TextStyle(color: AppColors.accent, fontWeight: FontWeight.bold, fontSize: 11),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          name,
-                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-                        ),
-                      ],
-                    ),
-                    Text(
-                      df.format(addedDate),
-                      style: TextStyle(fontSize: 10, color: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.7)),
-                    ),
-                  ],
+        return Padding(
+          padding: const EdgeInsets.symmetric(vertical: 11),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: accent.withValues(alpha: isDark ? 0.18 : 0.10),
+                  borderRadius: BorderRadius.circular(999),
                 ),
-                const SizedBox(height: 6),
-                Row(
+                child: Text(
+                  code.isEmpty ? '---' : code,
+                  style: AppTypography.status(
+                    color: accent,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Icon(LucideIcons.phone, size: 12, color: Colors.grey),
-                    const SizedBox(width: 4),
-                    Text(phone.isNotEmpty ? phone : '-', style: const TextStyle(fontSize: 11, color: Colors.grey)),
-                    const SizedBox(width: 16),
-                    const Icon(LucideIcons.mapPin, size: 12, color: Colors.grey),
-                    const SizedBox(width: 4),
-                    Expanded(
-                      child: Text(
-                        address,
-                        style: const TextStyle(fontSize: 11, color: Colors.grey),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                    Text(
+                      name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.borrowerName(
+                        color: AppColors.primaryText(isDark),
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      [
+                        if (phone.isNotEmpty) phone,
+                        if (address.isNotEmpty) address,
+                      ].join(' · '),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.secondary(
+                        color: AppColors.secondaryText(isDark),
+                        fontSize: 12,
                       ),
                     ),
                   ],
                 ),
-              ],
-            ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                df.format(addedDate),
+                style: AppTypography.secondary(
+                  color: AppColors.tertiaryText(isDark),
+                  fontSize: 11.5,
+                ),
+              ),
+            ],
           ),
         );
       },
     );
   }
 
-  Widget _buildClosedLoansList() {
+  Widget _buildClosedLoansList(
+    bool isDark,
+    double horizontalPad,
+    double bottomPad,
+  ) {
     if (_closedLoans.isEmpty) {
-      return Center(
-        child: Text(
-          "No loans completed/closed in this period",
-          style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.5)),
+      return const SingleChildScrollView(
+        child: AppEmptyState(
+          icon: LucideIcons.checkSquare,
+          title: 'No closed loans',
+          subtitle: 'No loans completed in this date range.',
         ),
       );
     }
-    return ListView.builder(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 40),
+    final accent = AppColors.accentFor(isDark);
+    final dividerColor = isDark
+        ? Colors.white.withValues(alpha: 0.08)
+        : accent.withValues(alpha: 0.10);
+    final df = DateFormat('dd MMM yyyy');
+
+    return ListView.separated(
+      padding: EdgeInsets.fromLTRB(
+        horizontalPad,
+        10,
+        horizontalPad,
+        math.max(bottomPad + 24, 36),
+      ),
       itemCount: _closedLoans.length,
+      separatorBuilder: (_, __) =>
+          Divider(height: 1, thickness: 1, color: dividerColor),
       itemBuilder: (context, index) {
         final l = _closedLoans[index];
         final name = l['borrower_name'] as String? ?? '';
@@ -1016,90 +1782,69 @@ class _DateRangeReportScreenState extends State<DateRangeReportScreen> with Sing
         final principal = (l['loan_amount'] as num?)?.toDouble() ?? 0.0;
         final interest = (l['interest_amount'] as num?)?.toDouble() ?? 0.0;
         final endStr = l['end_date'] as String? ?? '';
-        
+
         DateTime? dateCleared;
         try {
           dateCleared = DateTime.parse(endStr);
         } catch (_) {}
-        final df = DateFormat('dd MMM yyyy, hh:mm a');
 
-        return Container(
-          margin: const EdgeInsets.only(bottom: 8),
-          child: PremiumCard(
-            padding: const EdgeInsets.all(12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-                          decoration: BoxDecoration(
-                            color: AppColors.accent.withValues(alpha: 0.1),
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: Text(
-                            code,
-                            style: AppTypography.status(
-                              color: AppColors.accent,
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w600,
-                            ).copyWith(fontFeatures: AppTypography.tabularFeatures),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          name,
-                          style: AppTypography.borrowerName(
-                            color: Theme.of(context).colorScheme.onSurface,
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ],
-                    ),
-                    Text(
-                      dateCleared != null ? df.format(dateCleared) : endStr,
-                      style: AppTypography.secondary(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
-                        fontSize: 11,
-                      ),
-                    ),
-                  ],
+        return Padding(
+          padding: const EdgeInsets.symmetric(vertical: 11),
+          child: Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: accent.withValues(alpha: isDark ? 0.18 : 0.10),
+                  borderRadius: BorderRadius.circular(999),
                 ),
-                const SizedBox(height: 6),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                child: Text(
+                  code.isEmpty ? '---' : code,
+                  style: AppTypography.status(
+                    color: accent,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      "Principal: ${fmtINR(principal)}",
-                      style: AppTypography.secondary(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        fontSize: 11.5,
-                      ).copyWith(fontFeatures: AppTypography.tabularFeatures),
-                    ),
-                    Text(
-                      "Interest: ${fmtINR(interest)}",
-                      style: AppTypography.secondary(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        fontSize: 11.5,
-                      ).copyWith(fontFeatures: AppTypography.tabularFeatures),
-                    ),
-                    Text(
-                      "Total: ${fmtINR(principal + interest)}",
-                      style: AppTypography.amountList(
-                        color: Theme.of(context).colorScheme.onSurface,
-                        fontSize: 12,
+                      name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.borrowerName(
+                        color: AppColors.primaryText(isDark),
+                        fontSize: 14.5,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
+                    const SizedBox(height: 3),
+                    Text(
+                      'P: ${fmtINR(principal)} · I: ${fmtINR(interest)} · ${dateCleared != null ? df.format(dateCleared) : endStr}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.secondary(
+                        color: AppColors.secondaryText(isDark),
+                        fontSize: 12,
+                      ).copyWith(fontFeatures: AppTypography.tabularFeatures),
+                    ),
                   ],
                 ),
-              ],
-            ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                fmtINR(principal + interest),
+                style: AppTypography.amountList(
+                  color: accent,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
           ),
         );
       },
@@ -1107,49 +1852,44 @@ class _DateRangeReportScreenState extends State<DateRangeReportScreen> with Sing
   }
 }
 
-class _SliverAppBarDelegate extends SliverPersistentHeaderDelegate {
-  _SliverAppBarDelegate(this._tabBar);
+class _SlidingPillHeaderDelegate extends SliverPersistentHeaderDelegate {
+  final Widget child;
+  final double height;
+  final double horizontalPad;
 
-  final TabBar _tabBar;
+  const _SlidingPillHeaderDelegate({
+    required this.child,
+    required this.height,
+    required this.horizontalPad,
+  });
 
   @override
-  double get minExtent => _tabBar.preferredSize.height;
-  @override
-  double get maxExtent => _tabBar.preferredSize.height;
+  double get minExtent => height;
 
   @override
-  Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) {
+  double get maxExtent => height;
+
+  @override
+  Widget build(
+    BuildContext context,
+    double shrinkOffset,
+    bool overlapsContent,
+  ) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final bgColor = isDark ? const Color(0xFF0F1714) : const Color(0xFFE8F0EA);
-    final isElevated = shrinkOffset > 0 || overlapsContent;
-
     return Container(
-      decoration: BoxDecoration(
-        color: bgColor,
-        border: Border(
-          bottom: BorderSide(
-            color: isDark
-                ? Colors.white.withValues(alpha: 0.12)
-                : Colors.black.withValues(alpha: 0.08),
-            width: 1,
-          ),
-        ),
-        boxShadow: isElevated
-            ? [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.08),
-                  blurRadius: 8,
-                  offset: const Offset(0, 3),
-                ),
-              ]
-            : null,
-      ),
-      child: _tabBar,
+      color: shrinkOffset > 0 || overlapsContent
+          ? AppColors.canvasColor(isDark).withValues(alpha: 0.92)
+          : Colors.transparent,
+      padding: EdgeInsets.fromLTRB(horizontalPad, 4, horizontalPad, 8),
+      alignment: Alignment.center,
+      child: child,
     );
   }
 
   @override
-  bool shouldRebuild(_SliverAppBarDelegate oldDelegate) {
-    return true;
+  bool shouldRebuild(_SlidingPillHeaderDelegate oldDelegate) {
+    return oldDelegate.child != child ||
+        oldDelegate.height != height ||
+        oldDelegate.horizontalPad != horizontalPad;
   }
 }

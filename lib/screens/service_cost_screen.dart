@@ -7,6 +7,7 @@ import '../providers/loan_provider.dart';
 import '../utils/fmt.dart';
 import '../utils/app_colors.dart';
 import '../utils/app_typography.dart';
+import '../widgets/app_ui.dart';
 import '../widgets/premium_card.dart';
 import '../services/google_drive_service.dart';
 import '../widgets/app_keyboard/app_keyboard.dart';
@@ -374,23 +375,12 @@ class _ServiceCostScreenState extends State<ServiceCostScreen> {
 
               // 5. History List Cards
               if (costs.isEmpty)
-                SliverFillRemaining(
+                const SliverFillRemaining(
                   hasScrollBody: false,
-                  child: Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(24.0),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(LucideIcons.receipt, size: 48, color: Theme.of(context).colorScheme.onSurfaceVariant.withValues( alpha: 0.2)),
-                          const SizedBox(height: 16),
-                          Text(
-                            'No service costs found',
-                            style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant.withValues( alpha: 0.6)),
-                          ),
-                        ],
-                      ),
-                    ),
+                  child: AppEmptyState(
+                    icon: LucideIcons.wrench,
+                    title: 'No service costs found',
+                    subtitle: 'Recorded service cost entries will appear here.',
                   ),
                 )
               else
@@ -450,18 +440,16 @@ class _ServiceCostScreenState extends State<ServiceCostScreen> {
                                         fontWeight: FontWeight.w600,
                                       ),
                                     ),
-                                    const SizedBox(height: 4),
-                                    GestureDetector(
-                                      onTap: () {
+                                    const SizedBox(height: 2),
+                                    AppIconAction(
+                                      icon: LucideIcons.trash2,
+                                      color: AppColors.errorFor(Theme.of(context).brightness == Brightness.dark).withValues(alpha: 0.8),
+                                      tooltip: 'Delete service cost',
+                                      onPressed: () {
                                         if (sc.id != null) {
                                           _confirmDelete(sc.id!, sc.amount);
                                         }
                                       },
-                                      child: Icon(
-                                        LucideIcons.trash2,
-                                        size: 16,
-                                        color: AppColors.error.withValues( alpha: 0.6),
-                                      ),
                                     ),
                                   ],
                                 ),

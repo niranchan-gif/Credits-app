@@ -269,25 +269,18 @@ class _SignInScreenState extends State<SignInScreen>
     final isDark = themeProvider.isDarkMode;
     final size = MediaQuery.of(context).size;
 
-    final bgColor = isDark ? const Color(0xFF111714) : const Color(0xFFF2F6F4);
-    final cardColor = isDark ? const Color(0xFF1A231F) : const Color(0xFFFFFFFF);
-    final textColor = isDark ? const Color(0xFFF3F5F4) : const Color(0xFF15221B);
-    final subtextColor = isDark ? const Color(0xFF8FA89A) : const Color(0xFF5A7A68);
+    final textColor = AppColors.primaryText(isDark);
+    final subtextColor = AppColors.secondaryText(isDark);
 
     return Scaffold(
-      backgroundColor: bgColor,
+      backgroundColor: Colors.transparent,
       body: Stack(
         children: [
                                         // ── Professional Fintech Background ─────────────────
           Positioned.fill(
             child: Stack(
                 children: [
-                  // Base background
-                  Positioned.fill(
-                    child: Container(
-                      color: isDark ? const Color(0xFF0A0F0D) : const Color(0xFFF4F7F5),
-                    ),
-                  ),
+                  // Top glowing emerald orb over shared GlassBackground
                   
                   // ── Soft Glowing Orb 1 (Top Right) ──
                   Positioned(
@@ -304,7 +297,7 @@ class _SignInScreenState extends State<SignInScreen>
                             shape: BoxShape.circle,
                             gradient: RadialGradient(
                               colors: [
-                                AppColors.accent.withValues(alpha: isDark ? 0.25 : 0.4),
+                                AppColors.accent.withValues(alpha: isDark ? 0.14 : 0.18),
                                 Colors.transparent,
                               ],
                             ),
@@ -329,7 +322,7 @@ class _SignInScreenState extends State<SignInScreen>
                             shape: BoxShape.circle,
                             gradient: RadialGradient(
                               colors: [
-                                AppColors.secondary.withValues(alpha: isDark ? 0.2 : 0.35),
+                                AppColors.secondary.withValues(alpha: isDark ? 0.12 : 0.16),
                                 Colors.transparent,
                               ],
                             ),
@@ -363,16 +356,12 @@ class _SignInScreenState extends State<SignInScreen>
                     opacity: _isZooming ? 0.0 : 1.0,
                     child: GlassCard(
                       margin: EdgeInsets.zero,
-                      borderRadius: 32,
-                      blur: 30, // Extremely clear blur
-                      color: isDark
-                          ? Colors.black.withValues(alpha: 0.05) // Ultra high transparency
-                          : Colors.white.withValues(alpha: 0.10), // Ultra high transparency
+                      borderRadius: 24,
+                      blur: 24,
+                      color: AppColors.glassSurface(isDark),
                       border: Border.all(
-                        color: isDark
-                            ? Colors.white.withValues(alpha: 0.12)
-                            : Colors.white.withValues(alpha: 0.40),
-                        width: 1.5,
+                        color: AppColors.subtleBorder(isDark),
+                        width: 1.0,
                       ),
                       padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 40),
                       child: Column(
@@ -402,23 +391,23 @@ class _SignInScreenState extends State<SignInScreen>
                                     Container(
                                       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                                       decoration: BoxDecoration(
-                                        color: AppColors.error.withValues(alpha: 0.10),
+                                        color: AppColors.errorFor(isDark).withValues(alpha: 0.10),
                                         borderRadius: BorderRadius.circular(12),
                                         border: Border.all(
-                                          color: AppColors.error.withValues(alpha: 0.25),
+                                          color: AppColors.errorFor(isDark).withValues(alpha: 0.25),
                                           width: 1,
                                         ),
                                       ),
                                       child: Row(
                                         children: [
-                                          const Icon(Icons.error_outline_rounded,
-                                              color: AppColors.error, size: 18),
+                                          Icon(Icons.error_outline_rounded,
+                                              color: AppColors.errorFor(isDark), size: 18),
                                           const SizedBox(width: 10),
                                           Expanded(
                                             child: Text(
                                               _errorMessage!,
                                               style: AppTypography.secondary(
-                                                color: AppColors.error,
+                                                color: AppColors.errorFor(isDark),
                                                 fontSize: 13,
                                                 fontWeight: FontWeight.w500,
                                               ),
@@ -437,10 +426,10 @@ class _SignInScreenState extends State<SignInScreen>
                                     child: ElevatedButton(
                                       onPressed: _isLoading ? null : _handleGoogleSignIn,
                                       style: ElevatedButton.styleFrom(
-                                        backgroundColor: AppColors.accent,
+                                        backgroundColor: AppColors.accentFor(isDark),
                                         foregroundColor: Colors.white,
                                         disabledBackgroundColor:
-                                            AppColors.accent.withValues(alpha: 0.5),
+                                            AppColors.accentFor(isDark).withValues(alpha: 0.5),
                                         shape: RoundedRectangleBorder(
                                           borderRadius: BorderRadius.circular(14),
                                         ),

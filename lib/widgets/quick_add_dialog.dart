@@ -14,6 +14,8 @@ import '../utils/fmt.dart';
 import '../database/db_helper.dart';
 import '../utils/date_parser.dart';
 import '../services/google_drive_excel_backup_service.dart';
+import 'glass_background.dart';
+import 'glass_card.dart';
 
 class QuickAddDialog extends StatefulWidget {
   const QuickAddDialog({super.key});
@@ -580,8 +582,9 @@ class _QuickAddDialogState extends State<QuickAddDialog> {
       child: Container(
         padding: const EdgeInsets.all(4),
         decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF1E2024) : const Color(0xFFDEE2E8),
+          color: AppColors.insetSurface(isDark),
           borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: AppColors.subtleBorder(isDark)),
         ),
         child: Row(
           children: [
@@ -807,13 +810,13 @@ class _QuickAddDialogState extends State<QuickAddDialog> {
         onTap: onTap,
         borderRadius: BorderRadius.circular(14),
         child: Container(
-          height: 54,
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          constraints: const BoxConstraints(minHeight: 54),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
           decoration: BoxDecoration(
-            color: customBg ?? (isDark ? Colors.grey[850] : Colors.grey[100]),
+            color: customBg ?? AppColors.cardSurface(isDark),
             borderRadius: BorderRadius.circular(14),
             border: Border.all(
-              color: customBorderColor ?? (isDark ? Colors.grey[800]! : Colors.grey[300]!),
+              color: customBorderColor ?? AppColors.border(isDark),
               width: customBorderColor != null ? 1.5 : 1.0,
             ),
           ),
@@ -824,25 +827,29 @@ class _QuickAddDialogState extends State<QuickAddDialog> {
               Text(
                 title,
                 style: TextStyle(
-                  fontSize: 11,
-                  height: 1.1,
+                  fontSize: 11.5,
+                  height: 1.15,
                   fontWeight: FontWeight.w600,
-                  color: isDark ? Colors.grey[400] : Colors.grey[600],
+                  color: AppColors.secondaryText(isDark),
                 ),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
               const SizedBox(height: 2),
-              Text(
-                value,
-                style: TextStyle(
-                  fontSize: 15,
-                  height: 1.2,
-                  fontWeight: FontWeight.bold,
-                  color: valueColor ?? Theme.of(context).colorScheme.onSurface,
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  value,
+                  style: TextStyle(
+                    fontSize: 15,
+                    height: 1.2,
+                    fontWeight: FontWeight.w700,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                    color: valueColor ?? AppColors.primaryText(isDark),
+                  ),
+                  maxLines: 1,
                 ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
               ),
             ],
           ),
@@ -864,35 +871,31 @@ class _QuickAddDialogState extends State<QuickAddDialog> {
     double height = 48,
   }) {
     final bgColor = customBg ?? (isSymbol
-        ? (isDark ? const Color(0xFF262930) : const Color(0xFFD6DBE4))
-        : (isDark ? const Color(0xFF2E3138) : Colors.white));
-    final textColor = customTextColor ?? (isDark ? Colors.white : const Color(0xFF0F172A));
+        ? AppColors.insetSurface(isDark)
+        : (isDark ? AppColors.surfaceElevatedDark : Colors.white));
+    final textColor = customTextColor ?? AppColors.primaryText(isDark);
 
     return Expanded(
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 2.5, vertical: 2.5),
         child: Material(
           color: bgColor,
-          elevation: isDark ? 1 : 2,
-          shadowColor: isDark 
-              ? Colors.black.withValues(alpha: 0.5) 
-              : Colors.black.withValues(alpha: 0.12),
+          elevation: isDark ? 0 : 1,
+          shadowColor: Colors.black.withValues(alpha: 0.08),
           borderRadius: BorderRadius.circular(14),
           child: InkWell(
             onTap: onTap,
             onLongPress: onLongPress,
             borderRadius: BorderRadius.circular(14),
-            splashColor: AppColors.accent.withValues(alpha: 0.35),
-            highlightColor: AppColors.accent.withValues(alpha: 0.2),
+            splashColor: AppColors.accentFor(isDark).withValues(alpha: 0.25),
+            highlightColor: AppColors.accentFor(isDark).withValues(alpha: 0.14),
             child: Container(
               height: height,
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(14),
                 border: customBorder ?? Border.all(
-                  color: isDark 
-                      ? Colors.white.withValues(alpha: 0.16) 
-                      : Colors.black.withValues(alpha: 0.12),
-                  width: 1.2,
+                  color: AppColors.border(isDark),
+                  width: 1.0,
                 ),
               ),
               alignment: Alignment.center,
@@ -918,15 +921,15 @@ class _QuickAddDialogState extends State<QuickAddDialog> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF202226) : const Color(0xFFE8EBF0),
+        color: isDark ? AppColors.surfaceDark : const Color(0xFFE4EBE7),
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
-          color: isDark ? Colors.white.withValues(alpha: 0.08) : Colors.black.withValues(alpha: 0.07),
+          color: AppColors.subtleBorder(isDark),
           width: 1,
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.3 : 0.05),
+            color: Colors.black.withValues(alpha: isDark ? 0.24 : 0.04),
             blurRadius: 8,
             offset: const Offset(0, 2),
           ),
@@ -1159,10 +1162,8 @@ class _QuickAddDialogState extends State<QuickAddDialog> {
               padding: EdgeInsets.only(bottom: bottomInset),
               child: SizedBox(
                 width: screenWidth,
-                child: Material(
-                  color: isDark ? const Color(0xFF1C1E22) : Colors.white,
-                  borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-                  elevation: 12,
+                child: GlassModalSheet(
+                  borderRadius: 24,
                   child: SafeArea(
                     top: false,
                     child: ConstrainedBox(
@@ -1182,7 +1183,7 @@ class _QuickAddDialogState extends State<QuickAddDialog> {
                                   width: 38,
                                   height: 4,
                                   decoration: BoxDecoration(
-                                    color: isDark ? Colors.grey[700] : Colors.grey[300],
+                                    color: AppColors.border(isDark),
                                     borderRadius: BorderRadius.circular(2),
                                   ),
                                 ),
@@ -1224,7 +1225,7 @@ class _QuickAddDialogState extends State<QuickAddDialog> {
                                           style: TextStyle(
                                             fontSize: 12.5,
                                             fontWeight: FontWeight.w500,
-                                            color: isDark ? Colors.grey[400] : Colors.grey[600],
+                                            color: AppColors.secondaryText(isDark),
                                           ),
                                         ),
                                       ],
@@ -1251,12 +1252,12 @@ class _QuickAddDialogState extends State<QuickAddDialog> {
                                     icon: const Icon(LucideIcons.calendar, size: 14),
                                     label: const Text('Change Date', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600)),
                                     style: OutlinedButton.styleFrom(
-                                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                                      minimumSize: Size.zero,
+                                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                                      minimumSize: const Size(0, 44),
                                       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                                       side: BorderSide(
-                                        color: isDark ? Colors.white24 : Colors.black12,
+                                        color: AppColors.border(isDark),
                                       ),
                                     ),
                                   ),
@@ -1275,27 +1276,27 @@ class _QuickAddDialogState extends State<QuickAddDialog> {
                                   hintText: 'Enter your notes for this day (e.g. closing tally, special borrower promises, reminders)...',
                                   hintStyle: TextStyle(
                                     fontSize: 13,
-                                    color: isDark ? Colors.grey[500] : Colors.grey[400],
+                                    color: AppColors.tertiaryText(isDark),
                                   ),
                                   filled: true,
-                                  fillColor: isDark ? const Color(0xFF25282E) : const Color(0xFFF3F4F6),
+                                  fillColor: AppColors.insetSurface(isDark),
                                   contentPadding: const EdgeInsets.all(14),
                                   border: OutlineInputBorder(
                                     borderRadius: BorderRadius.circular(14),
                                     borderSide: BorderSide(
-                                      color: isDark ? Colors.white12 : Colors.black12,
+                                      color: AppColors.subtleBorder(isDark),
                                     ),
                                   ),
                                   enabledBorder: OutlineInputBorder(
                                     borderRadius: BorderRadius.circular(14),
                                     borderSide: BorderSide(
-                                      color: isDark ? Colors.white12 : Colors.black12,
+                                      color: AppColors.subtleBorder(isDark),
                                     ),
                                   ),
                                   focusedBorder: OutlineInputBorder(
                                     borderRadius: BorderRadius.circular(14),
-                                    borderSide: const BorderSide(
-                                      color: AppColors.accent,
+                                    borderSide: BorderSide(
+                                      color: AppColors.accentFor(isDark),
                                       width: 1.5,
                                     ),
                                   ),
@@ -1351,12 +1352,12 @@ class _QuickAddDialogState extends State<QuickAddDialog> {
                                         }
                                       },
                                       style: TextButton.styleFrom(
-                                        minimumSize: Size.zero,
+                                        minimumSize: const Size(0, 44),
                                         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                                         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                                       ),
-                                      icon: const Icon(LucideIcons.trash2, size: 15, color: AppColors.error),
-                                      label: const Text('Delete', style: TextStyle(color: AppColors.error, fontWeight: FontWeight.bold, fontSize: 13)),
+                                      icon: Icon(LucideIcons.trash2, size: 15, color: AppColors.errorFor(isDark)),
+                                      label: Text('Delete', style: TextStyle(color: AppColors.errorFor(isDark), fontWeight: FontWeight.bold, fontSize: 13)),
                                     ),
                                     const Spacer(),
                                   ] else ...[
@@ -1365,14 +1366,14 @@ class _QuickAddDialogState extends State<QuickAddDialog> {
                                   TextButton(
                                     onPressed: () => Navigator.of(modalContext).pop(),
                                     style: TextButton.styleFrom(
-                                      minimumSize: Size.zero,
+                                      minimumSize: const Size(0, 44),
                                       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                                       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                                     ),
                                     child: Text(
                                       'Cancel',
                                       style: TextStyle(
-                                        color: isDark ? Colors.grey[400] : Colors.grey[600],
+                                        color: AppColors.secondaryText(isDark),
                                         fontWeight: FontWeight.w600,
                                       ),
                                     ),
@@ -1412,7 +1413,7 @@ class _QuickAddDialogState extends State<QuickAddDialog> {
                                                 ),
                                               ],
                                             ),
-                                            backgroundColor: const Color(0xFF059669),
+                                            backgroundColor: AppColors.success,
                                             behavior: SnackBarBehavior.floating,
                                             duration: const Duration(seconds: 3),
                                           ),
@@ -1424,7 +1425,7 @@ class _QuickAddDialogState extends State<QuickAddDialog> {
                                     style: ElevatedButton.styleFrom(
                                       backgroundColor: AppColors.accent,
                                       foregroundColor: Colors.white,
-                                      minimumSize: Size.zero,
+                                      minimumSize: const Size(0, 44),
                                       padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 11),
                                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                                       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -1457,8 +1458,9 @@ class _QuickAddDialogState extends State<QuickAddDialog> {
     }
 
     return Dialog.fullscreen(
-      backgroundColor: isDark ? AppColors.backgroundDark : AppColors.background,
-      child: SafeArea(
+      backgroundColor: Colors.transparent,
+      child: GlassBackground(
+        child: SafeArea(
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
               child: Form(
@@ -1518,13 +1520,13 @@ class _QuickAddDialogState extends State<QuickAddDialog> {
                                   onTap: () => _selectDate(context),
                                   borderRadius: BorderRadius.circular(14),
                                   child: Container(
-                                    height: 54,
-                                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                                    constraints: const BoxConstraints(minHeight: 54),
+                                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                                     decoration: BoxDecoration(
-                                      color: isDark ? Colors.grey[850] : Colors.grey[100],
+                                      color: AppColors.cardSurface(isDark),
                                       borderRadius: BorderRadius.circular(14),
                                       border: Border.all(
-                                        color: isDark ? Colors.grey[800]! : Colors.grey[300]!,
+                                        color: AppColors.border(isDark),
                                       ),
                                     ),
                                     alignment: Alignment.center,
@@ -1533,7 +1535,7 @@ class _QuickAddDialogState extends State<QuickAddDialog> {
                                         Icon(
                                           LucideIcons.calendar,
                                           size: 16,
-                                          color: isDark ? Colors.white : AppColors.accent,
+                                          color: AppColors.accentFor(isDark),
                                         ),
                                         const SizedBox(width: 8),
                                         Expanded(
@@ -1550,7 +1552,7 @@ class _QuickAddDialogState extends State<QuickAddDialog> {
                                         Icon(
                                           LucideIcons.chevronDown,
                                           size: 16,
-                                          color: isDark ? Colors.grey[400] : Colors.grey[600],
+                                          color: AppColors.secondaryText(isDark),
                                         ),
                                       ],
                                     ),
@@ -1564,13 +1566,13 @@ class _QuickAddDialogState extends State<QuickAddDialog> {
                                   onTap: () => _showDayTransactions(context),
                                   borderRadius: BorderRadius.circular(14),
                                   child: Container(
-                                    height: 54,
+                                    constraints: const BoxConstraints(minHeight: 54),
                                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                                     decoration: BoxDecoration(
-                                      color: isDark ? Colors.grey[850] : Colors.grey[100],
+                                      color: AppColors.cardSurface(isDark),
                                       borderRadius: BorderRadius.circular(14),
                                       border: Border.all(
-                                        color: isDark ? Colors.grey[800]! : Colors.grey[300]!,
+                                        color: AppColors.border(isDark),
                                       ),
                                     ),
                                     child: Column(
@@ -1580,33 +1582,41 @@ class _QuickAddDialogState extends State<QuickAddDialog> {
                                         Row(
                                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                           children: [
-                                            Text(
-                                              _isToday(_selectedDate) ? "Today's Total" : "Day Total",
-                                              style: TextStyle(
-                                                fontSize: 11,
-                                                height: 1.1,
-                                                fontWeight: FontWeight.w600,
-                                                color: isDark ? Colors.grey[400] : Colors.grey[600],
+                                            Flexible(
+                                              child: Text(
+                                                _isToday(_selectedDate) ? "Today's Total" : "Day Total",
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: TextStyle(
+                                                  fontSize: 11.5,
+                                                  height: 1.15,
+                                                  fontWeight: FontWeight.w600,
+                                                  color: AppColors.secondaryText(isDark),
+                                                ),
                                               ),
                                             ),
                                             Icon(
                                               LucideIcons.arrowUpRight,
                                               size: 13,
-                                              color: isDark ? const Color(0xFF34D399) : const Color(0xFF059669),
+                                              color: AppColors.successFor(isDark),
                                             ),
                                           ],
                                         ),
                                         const SizedBox(height: 2),
-                                        Text(
-                                          fmtINR(_dayTotal),
-                                          style: TextStyle(
-                                            fontSize: 15,
-                                            height: 1.2,
-                                            fontWeight: FontWeight.bold,
-                                            color: isDark ? const Color(0xFF34D399) : const Color(0xFF059669),
+                                        FittedBox(
+                                          fit: BoxFit.scaleDown,
+                                          alignment: Alignment.centerLeft,
+                                          child: Text(
+                                            fmtINR(_dayTotal),
+                                            style: TextStyle(
+                                              fontSize: 15,
+                                              height: 1.2,
+                                              fontWeight: FontWeight.w700,
+                                              fontFeatures: const [FontFeature.tabularFigures()],
+                                              color: AppColors.successFor(isDark),
+                                            ),
+                                            maxLines: 1,
                                           ),
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
                                         ),
                                       ],
                                     ),
@@ -1618,27 +1628,27 @@ class _QuickAddDialogState extends State<QuickAddDialog> {
                         ),
                         const SizedBox(height: 12),
                         
-                        // Borrower Name Display Box (Static 54dp)
+                        // Borrower Name Display Box
                         Container(
-                          height: 54,
-                          padding: const EdgeInsets.symmetric(horizontal: 14),
+                          constraints: const BoxConstraints(minHeight: 54),
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                           decoration: BoxDecoration(
                             color: _codeController.text.isEmpty
-                                ? (isDark ? Colors.grey[850] : Colors.grey[200])
+                                ? AppColors.cardSurface(isDark)
                                 : _matchedBorrower != null 
                                     ? (_isInactive 
-                                        ? AppColors.error.withValues(alpha: 0.1)
-                                        : (_hasPaidToday ? AppColors.warning.withValues(alpha: 0.1) : AppColors.success.withValues(alpha: 0.1)))
-                                    : AppColors.error.withValues(alpha: 0.1),
+                                        ? AppColors.errorFor(isDark).withValues(alpha: 0.10)
+                                        : (_hasPaidToday ? AppColors.warningFor(isDark).withValues(alpha: 0.10) : AppColors.successFor(isDark).withValues(alpha: 0.10)))
+                                    : AppColors.errorFor(isDark).withValues(alpha: 0.10),
                             borderRadius: BorderRadius.circular(14),
                             border: Border.all(
                               color: _codeController.text.isEmpty
-                                  ? (isDark ? Colors.grey[800]! : Colors.grey[300]!)
+                                  ? AppColors.border(isDark)
                                   : _matchedBorrower != null
                                       ? (_isInactive 
-                                          ? AppColors.error.withValues(alpha: 0.3)
-                                          : (_hasPaidToday ? AppColors.warning.withValues(alpha: 0.3) : AppColors.success.withValues(alpha: 0.3)))
-                                      : AppColors.error.withValues(alpha: 0.3),
+                                          ? AppColors.errorFor(isDark).withValues(alpha: 0.32)
+                                          : (_hasPaidToday ? AppColors.warningFor(isDark).withValues(alpha: 0.32) : AppColors.successFor(isDark).withValues(alpha: 0.32)))
+                                      : AppColors.errorFor(isDark).withValues(alpha: 0.32),
                             ),
                           ),
                           alignment: Alignment.center,
@@ -1760,16 +1770,16 @@ class _QuickAddDialogState extends State<QuickAddDialog> {
                                         borderRadius: BorderRadius.circular(14),
                                         borderSide: BorderSide(
                                           color: _activeField == _QuickAddField.code
-                                            ? (isDark ? Colors.white : AppColors.accent)
-                                            : (isDark ? Colors.grey[800]! : Colors.grey[300]!),
-                                          width: _activeField == _QuickAddField.code ? 2 : 1,
+                                            ? AppColors.accentFor(isDark)
+                                            : AppColors.border(isDark),
+                                          width: _activeField == _QuickAddField.code ? 1.8 : 1,
                                         ),
                                       ),
                                       focusedBorder: OutlineInputBorder(
                                         borderRadius: BorderRadius.circular(14),
                                         borderSide: BorderSide(
-                                          color: isDark ? Colors.white : AppColors.accent,
-                                          width: 2,
+                                          color: AppColors.accentFor(isDark),
+                                          width: 1.8,
                                         ),
                                       ),
                                     ),
@@ -1803,10 +1813,10 @@ class _QuickAddDialogState extends State<QuickAddDialog> {
                                     constraints: const BoxConstraints(minHeight: 54),
                                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
                                     decoration: BoxDecoration(
-                                      color: isDark ? Colors.grey[850] : Colors.grey[100],
+                                      color: AppColors.cardSurface(isDark),
                                       borderRadius: BorderRadius.circular(14),
                                       border: Border.all(
-                                        color: isDark ? Colors.grey[800]! : Colors.grey[300]!,
+                                        color: AppColors.border(isDark),
                                       ),
                                     ),
                                     child: Column(
@@ -1816,9 +1826,10 @@ class _QuickAddDialogState extends State<QuickAddDialog> {
                                         Text(
                                           'Last Entered',
                                           style: TextStyle(
-                                            fontSize: 11,
-                                            height: 1.1,
-                                            color: isDark ? Colors.grey[400] : Colors.grey[600],
+                                            fontSize: 11.5,
+                                            height: 1.15,
+                                            fontWeight: FontWeight.w600,
+                                            color: AppColors.secondaryText(isDark),
                                           ),
                                         ),
                                         const SizedBox(height: 2),
@@ -1827,8 +1838,9 @@ class _QuickAddDialogState extends State<QuickAddDialog> {
                                           style: TextStyle(
                                             fontSize: 16,
                                             height: 1.2,
-                                            fontWeight: FontWeight.bold,
-                                            color: Theme.of(context).colorScheme.onSurface,
+                                            fontWeight: FontWeight.w700,
+                                            fontFeatures: const [FontFeature.tabularFigures()],
+                                            color: AppColors.primaryText(isDark),
                                           ),
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
@@ -1899,16 +1911,16 @@ class _QuickAddDialogState extends State<QuickAddDialog> {
                                 borderRadius: BorderRadius.circular(14),
                                 borderSide: BorderSide(
                                   color: _activeField == _QuickAddField.amount
-                                      ? (isDark ? Colors.white : AppColors.accent)
-                                      : (isDark ? Colors.grey[800]! : Colors.grey[300]!),
-                                  width: _activeField == _QuickAddField.amount ? 2 : 1,
+                                      ? AppColors.accentFor(isDark)
+                                      : AppColors.border(isDark),
+                                  width: _activeField == _QuickAddField.amount ? 1.8 : 1,
                                 ),
                               ),
                               focusedBorder: OutlineInputBorder(
                                 borderRadius: BorderRadius.circular(14),
                                 borderSide: BorderSide(
-                                  color: isDark ? Colors.white : AppColors.accent,
-                                  width: 2,
+                                  color: AppColors.accentFor(isDark),
+                                  width: 1.8,
                                 ),
                               ),
                               disabledBorder: OutlineInputBorder(
@@ -1948,6 +1960,7 @@ class _QuickAddDialogState extends State<QuickAddDialog> {
           ),
         ),
       ),
+    ),
     );
   }
 }
@@ -2102,21 +2115,11 @@ class _DayTransactionsSheetState extends State<_DayTransactionsSheet> {
     final dateStr = DateFormat('dd MMM yyyy').format(widget.selectedDate);
     final isTodayDate = _isDateToday(widget.selectedDate);
 
-    return Container(
+    return GlassModalSheet(
       constraints: BoxConstraints(
         maxHeight: MediaQuery.of(context).size.height * 0.82,
       ),
-      decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E2024) : Colors.white,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.5 : 0.15),
-            blurRadius: 20,
-            offset: const Offset(0, -4),
-          ),
-        ],
-      ),
+      borderRadius: 26,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -2127,7 +2130,7 @@ class _DayTransactionsSheetState extends State<_DayTransactionsSheet> {
               width: 38,
               height: 4,
               decoration: BoxDecoration(
-                color: isDark ? Colors.grey[700] : Colors.grey[300],
+                color: AppColors.border(isDark),
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
@@ -2147,7 +2150,7 @@ class _DayTransactionsSheetState extends State<_DayTransactionsSheet> {
                           Icon(
                             LucideIcons.receipt,
                             size: 18,
-                            color: isDark ? Colors.white : AppColors.accent,
+                            color: AppColors.accentFor(isDark),
                           ),
                           const SizedBox(width: 8),
                           Text(
@@ -2155,7 +2158,7 @@ class _DayTransactionsSheetState extends State<_DayTransactionsSheet> {
                             style: TextStyle(
                               fontSize: 17,
                               fontWeight: FontWeight.bold,
-                              color: isDark ? Colors.white : AppColors.textPrimary,
+                              color: AppColors.primaryText(isDark),
                             ),
                           ),
                         ],
@@ -2165,7 +2168,7 @@ class _DayTransactionsSheetState extends State<_DayTransactionsSheet> {
                         dateStr,
                         style: TextStyle(
                           fontSize: 12,
-                          color: isDark ? Colors.grey[400] : Colors.grey[600],
+                          color: AppColors.secondaryText(isDark),
                           fontWeight: FontWeight.w500,
                         ),
                       ),
@@ -2217,7 +2220,7 @@ class _DayTransactionsSheetState extends State<_DayTransactionsSheet> {
           ),
           Divider(
             height: 1,
-            color: isDark ? Colors.grey[800] : Colors.grey[200],
+            color: AppColors.subtleBorder(isDark),
           ),
 
           // Day Note Banner if present
@@ -2288,7 +2291,7 @@ class _DayTransactionsSheetState extends State<_DayTransactionsSheet> {
                               Icon(
                                 LucideIcons.receipt,
                                 size: 48,
-                                color: isDark ? Colors.grey[600] : Colors.grey[350],
+                                color: AppColors.tertiaryText(isDark),
                               ),
                               const SizedBox(height: 12),
                               Text(
@@ -2296,7 +2299,7 @@ class _DayTransactionsSheetState extends State<_DayTransactionsSheet> {
                                 style: TextStyle(
                                   fontSize: 14,
                                   fontWeight: FontWeight.w600,
-                                  color: isDark ? Colors.grey[400] : Colors.grey[600],
+                                  color: AppColors.secondaryText(isDark),
                                 ),
                               ),
                               const SizedBox(height: 4),
@@ -2304,7 +2307,7 @@ class _DayTransactionsSheetState extends State<_DayTransactionsSheet> {
                                 "Payments collected will show up here.",
                                 style: TextStyle(
                                   fontSize: 12,
-                                  color: isDark ? Colors.grey[500] : Colors.grey[500],
+                                  color: AppColors.tertiaryText(isDark),
                                 ),
                               ),
                             ],
@@ -2373,11 +2376,11 @@ class _DayTransactionsSheetState extends State<_DayTransactionsSheet> {
                           return Container(
                             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                             decoration: BoxDecoration(
-                              color: isDark ? const Color(0xFF282B30) : const Color(0xFFF3F4F6),
+                              color: AppColors.cardSurface(isDark),
                               borderRadius: BorderRadius.circular(14),
                               border: Border.all(
-                                color: isDark ? Colors.grey[800]! : Colors.grey[300]!,
-                                width: 0.8,
+                                color: AppColors.subtleBorder(isDark),
+                                width: 1.0,
                               ),
                             ),
                             child: Row(
@@ -2468,14 +2471,13 @@ class _DayTransactionsSheetState extends State<_DayTransactionsSheet> {
                                   ],
                                 ),
                                 if (canDelete) ...[
-                                  const SizedBox(width: 6),
+                                  const SizedBox(width: 2),
                                   IconButton(
-                                    icon: const Icon(LucideIcons.trash2, size: 16, color: AppColors.error),
-                                    tooltip: 'Delete',
+                                    icon: Icon(LucideIcons.trash2, size: 17, color: AppColors.errorFor(isDark)),
+                                    tooltip: 'Delete transaction',
                                     onPressed: () => _deleteTransaction(tx),
-                                    splashRadius: 18,
                                     padding: EdgeInsets.zero,
-                                    constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+                                    constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
                                   ),
                                 ],
                               ],

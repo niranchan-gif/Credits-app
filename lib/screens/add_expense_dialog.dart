@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:lucide_icons/lucide_icons.dart';
 import 'package:provider/provider.dart';
 import '../models/expense.dart';
 import '../providers/loan_provider.dart';
+import '../utils/app_colors.dart';
+import '../utils/app_typography.dart';
 import '../widgets/app_keyboard/app_keyboard.dart';
+import '../widgets/glass_card.dart';
 
 class AddExpenseDialog extends StatefulWidget {
   const AddExpenseDialog({super.key});
@@ -39,11 +43,14 @@ class _AddExpenseDialogState extends State<AddExpenseDialog>
   void initState() {
     super.initState();
     _animCtrl = AnimationController(
-        vsync: this, duration: const Duration(milliseconds: 350));
+      vsync: this,
+      duration: const Duration(milliseconds: 300),
+    );
     _fadeAnim = CurvedAnimation(parent: _animCtrl, curve: Curves.easeOut);
     _slideAnim = Tween<Offset>(
-            begin: const Offset(0, 0.15), end: Offset.zero)
-        .animate(CurvedAnimation(parent: _animCtrl, curve: Curves.easeOutCubic));
+      begin: const Offset(0, 0.12),
+      end: Offset.zero,
+    ).animate(CurvedAnimation(parent: _animCtrl, curve: Curves.easeOutCubic));
     _animCtrl.forward();
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -113,8 +120,6 @@ class _AddExpenseDialogState extends State<AddExpenseDialog>
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('Expense ₹${amount.toStringAsFixed(0)} added'),
-            behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           ),
         );
       }
@@ -131,58 +136,65 @@ class _AddExpenseDialogState extends State<AddExpenseDialog>
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
     return FadeTransition(
       opacity: _fadeAnim,
       child: SlideTransition(
         position: _slideAnim,
         child: Dialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-          backgroundColor: cs.surface,
-          child: Padding(
-            padding: const EdgeInsets.all(24),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(24),
+          ),
+          backgroundColor: Colors.transparent,
+          elevation: 0,
+          child: GlassCard(
+            borderRadius: 24,
+            blur: 22,
+            color: AppColors.sheetSurface(isDark),
+            padding: const EdgeInsets.all(22),
             child: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(
-                        'Add Expense',
-                        style: TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.bold,
-                          color: cs.onSurface,
+                      Expanded(
+                        child: Text(
+                          'Add Expense',
+                          style: AppTypography.screenTitle(
+                            color: AppColors.primaryText(isDark),
+                          ),
                         ),
                       ),
                       IconButton(
-                        icon: Icon(Icons.close, color: cs.onSurfaceVariant),
+                        tooltip: 'Close',
+                        icon: Icon(
+                          LucideIcons.x,
+                          size: 19,
+                          color: AppColors.secondaryText(isDark),
+                        ),
                         onPressed: () {
                           AppKeyboardController.instance.hide();
                           Navigator.pop(context);
                         },
-                        style: IconButton.styleFrom(
-                          backgroundColor: cs.onSurface.withValues( alpha: 0.06),
-                          shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(10)),
-                        ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 20),
-
-                  // Amount field
+                  const SizedBox(height: 16),
                   TextField(
                     controller: _amountCtrl,
                     focusNode: _amountFocusNode,
-                    keyboardType: AppKeyboardController.instance.useNativeKeyboard
-                        ? const TextInputType.numberWithOptions(decimal: true)
-                        : TextInputType.none,
+                    keyboardType:
+                        AppKeyboardController.instance.useNativeKeyboard
+                            ? const TextInputType.numberWithOptions(decimal: true)
+                            : TextInputType.none,
                     showCursor: true,
                     inputFormatters: [
                       FilteringTextInputFormatter.allow(
-                          RegExp(r'^\d+\.?\d{0,2}'))
+                        RegExp(r'^\d+\.?\d{0,2}'),
+                      ),
                     ],
                     onTap: () {
                       if (!AppKeyboardController.instance.useNativeKeyboard) {
@@ -197,50 +209,42 @@ class _AddExpenseDialogState extends State<AddExpenseDialog>
                       }
                     },
                     style: TextStyle(color: cs.onSurface),
-                    decoration: InputDecoration(
-                      labelText: 'Amount',
-                      prefixIcon: const Icon(Icons.currency_rupee),
-                      border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12)),
+                    decoration: const InputDecoration(
+                      labelText: 'Amount (₹)',
+                      prefixIcon: Icon(LucideIcons.indianRupee, size: 18),
                     ),
                   ),
-                  const SizedBox(height: 16),
-
-                  // Category dropdown
+                  const SizedBox(height: 14),
                   DropdownButtonFormField<String>(
                     initialValue: _selectedCategory,
                     dropdownColor: cs.surface,
                     style: TextStyle(color: cs.onSurface),
                     items: _categories
-                        .map((cat) => DropdownMenuItem(
-                              value: cat,
-                              child: Text(cat),
-                            ))
+                        .map(
+                          (cat) => DropdownMenuItem(
+                            value: cat,
+                            child: Text(cat),
+                          ),
+                        )
                         .toList(),
                     onChanged: (val) {
                       if (val != null) {
                         setState(() => _selectedCategory = val);
                       }
                     },
-                    decoration: InputDecoration(
+                    decoration: const InputDecoration(
                       labelText: 'Category',
-                      prefixIcon: const Icon(Icons.category_outlined),
-                      border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12)),
+                      prefixIcon: Icon(LucideIcons.tag, size: 18),
                     ),
                   ),
-                  const SizedBox(height: 16),
-
-                  // Date picker
+                  const SizedBox(height: 14),
                   InkWell(
                     onTap: _selectDate,
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(14),
                     child: InputDecorator(
-                      decoration: InputDecoration(
+                      decoration: const InputDecoration(
                         labelText: 'Date',
-                        prefixIcon: const Icon(Icons.calendar_today_outlined),
-                        border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12)),
+                        prefixIcon: Icon(LucideIcons.calendar, size: 18),
                       ),
                       child: Text(
                         '${_selectedDate.day}/${_selectedDate.month}/${_selectedDate.year}',
@@ -248,15 +252,14 @@ class _AddExpenseDialogState extends State<AddExpenseDialog>
                       ),
                     ),
                   ),
-                  const SizedBox(height: 16),
-
-                  // Notes field
+                  const SizedBox(height: 14),
                   TextField(
                     controller: _notesCtrl,
                     focusNode: _notesFocusNode,
-                    keyboardType: AppKeyboardController.instance.useNativeKeyboard
-                        ? TextInputType.text
-                        : TextInputType.none,
+                    keyboardType:
+                        AppKeyboardController.instance.useNativeKeyboard
+                            ? TextInputType.text
+                            : TextInputType.none,
                     showCursor: true,
                     onTap: () {
                       if (!AppKeyboardController.instance.useNativeKeyboard) {
@@ -271,17 +274,13 @@ class _AddExpenseDialogState extends State<AddExpenseDialog>
                       }
                     },
                     style: TextStyle(color: cs.onSurface),
-                    decoration: InputDecoration(
+                    decoration: const InputDecoration(
                       labelText: 'Notes (optional)',
-                      prefixIcon: const Icon(Icons.note_outlined),
-                      border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12)),
+                      prefixIcon: Icon(LucideIcons.stickyNote, size: 18),
                     ),
                     maxLines: 2,
                   ),
-                  const SizedBox(height: 24),
-
-                  // Action buttons
+                  const SizedBox(height: 22),
                   Row(
                     children: [
                       Expanded(
@@ -290,11 +289,6 @@ class _AddExpenseDialogState extends State<AddExpenseDialog>
                             AppKeyboardController.instance.hide();
                             Navigator.pop(context);
                           },
-                          style: OutlinedButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(vertical: 14),
-                            shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12)),
-                          ),
                           child: const Text('Cancel'),
                         ),
                       ),
@@ -302,17 +296,15 @@ class _AddExpenseDialogState extends State<AddExpenseDialog>
                       Expanded(
                         child: FilledButton(
                           onPressed: _isSaving ? null : _submitExpense,
-                          style: FilledButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(vertical: 14),
-                            shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12)),
-                          ),
                           child: _isSaving
                               ? const SizedBox(
                                   width: 20,
                                   height: 20,
                                   child: CircularProgressIndicator(
-                                      strokeWidth: 2.5))
+                                    strokeWidth: 2.2,
+                                    color: Colors.white,
+                                  ),
+                                )
                               : const Text('Add Expense'),
                         ),
                       ),
@@ -327,4 +319,3 @@ class _AddExpenseDialogState extends State<AddExpenseDialog>
     );
   }
 }
-

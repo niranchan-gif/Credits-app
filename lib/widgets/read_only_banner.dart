@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import '../services/backup_freshness_service.dart';
+import '../utils/app_colors.dart';
+import '../utils/app_typography.dart';
 
 class ReadOnlyBanner extends StatefulWidget {
   const ReadOnlyBanner({super.key});
@@ -27,17 +29,17 @@ class _ReadOnlyBannerState extends State<ReadOnlyBanner> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final accentColor = isDark ? const Color(0xFFFF9F43) : const Color(0xFFD67300);
+    final accentColor = AppColors.warningFor(isDark);
 
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF3E2C1C) : const Color(0xFFFFF4E5),
+        color: isDark ? const Color(0xFF2B2114) : const Color(0xFFFFF6EB),
         border: Border(
           bottom: BorderSide(
-            color: isDark ? const Color(0xFFB5702A) : const Color(0xFFFFD19A),
-            width: 1.5,
+            color: accentColor.withValues(alpha: isDark ? 0.35 : 0.28),
+            width: 1,
           ),
         ),
       ),
@@ -48,42 +50,42 @@ class _ReadOnlyBannerState extends State<ReadOnlyBanner> {
             Icon(
               LucideIcons.wifiOff,
               color: accentColor,
-              size: 18,
+              size: 17,
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: 10),
             Expanded(
               child: Text(
-                "Internet Required",
-                style: TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 13,
+                'Read-only mode · Internet required',
+                style: AppTypography.label(
                   color: accentColor,
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
                 ),
+                maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
             ),
             const SizedBox(width: 8),
             _isLoading
-                ? SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: accentColor,
+                ? Padding(
+                    padding: const EdgeInsets.all(10),
+                    child: SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: accentColor,
+                      ),
                     ),
                   )
                 : TextButton(
                     onPressed: _handleRetry,
                     style: TextButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                      minimumSize: Size.zero,
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      minimumSize: const Size(48, 40),
                       foregroundColor: accentColor,
                     ),
-                    child: const Text(
-                      "Retry",
-                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
-                    ),
+                    child: const Text('Retry'),
                   ),
           ],
         ),

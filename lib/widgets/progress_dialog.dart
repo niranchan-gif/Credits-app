@@ -88,7 +88,7 @@ class _ProgressDialogState extends State<ProgressDialog> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final primaryColor = isDark ? const Color(0xFF34D399) : AppColors.primary;
+    final primaryColor = AppColors.accentFor(isDark);
     
     Widget content;
     List<Widget>? actions;
@@ -186,7 +186,7 @@ class _ProgressDialogState extends State<ProgressDialog> {
                         Container(
                           height: 10,
                           decoration: BoxDecoration(
-                            color: isDark ? Colors.white10 : Colors.black12,
+                            color: AppColors.subtleBorder(isDark),
                             borderRadius: BorderRadius.circular(8),
                           ),
                         ),
@@ -199,13 +199,13 @@ class _ProgressDialogState extends State<ProgressDialog> {
                                 gradient: LinearGradient(
                                   colors: [
                                     primaryColor,
-                                    const Color(0xFF10B981),
+                                    AppColors.successFor(isDark),
                                   ],
                                 ),
                                 borderRadius: BorderRadius.circular(8),
                                 boxShadow: [
                                   BoxShadow(
-                                    color: const Color(0xFF10B981).withValues(alpha: 0.3),
+                                    color: AppColors.successFor(isDark).withValues(alpha: 0.25),
                                     blurRadius: 6,
                                     offset: const Offset(0, 2),
                                   ),
@@ -228,7 +228,7 @@ class _ProgressDialogState extends State<ProgressDialog> {
                             style: TextStyle(
                               fontSize: 12.5,
                               fontWeight: FontWeight.w500,
-                              color: isDark ? Colors.white70 : Colors.black54,
+                              color: AppColors.secondaryText(isDark),
                             ),
                           ),
                         ),
@@ -259,8 +259,11 @@ class _ProgressDialogState extends State<ProgressDialog> {
     }
 
     return AlertDialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-      backgroundColor: isDark ? AppColors.surfaceDark : AppColors.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(22),
+        side: BorderSide(color: AppColors.subtleBorder(isDark)),
+      ),
+      backgroundColor: AppColors.cardSurface(isDark),
       content: content,
       actions: actions,
       actionsPadding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
