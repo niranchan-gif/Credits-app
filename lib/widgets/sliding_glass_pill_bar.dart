@@ -44,19 +44,19 @@ class SlidingGlassPillBar extends StatefulWidget {
     required this.items,
     required this.selectedIndex,
     required this.onChanged,
-    this.height = 60,
+    this.height = 62,
     this.borderRadius = 28,
-    this.blur = 25,
+    this.blur = 20,
     this.margin,
-    this.trackPadding = const EdgeInsets.all(6),
+    this.trackPadding = const EdgeInsets.all(5),
     this.trackColor,
     this.trackBorderColor,
     this.pillColor,
     this.pillBorderColor,
     this.activeColor,
     this.inactiveColor,
-    this.badgeFontSize = 14.5,
-    this.labelFontSize = 11.0,
+    this.badgeFontSize = 16.5,
+    this.labelFontSize = 13.0,
     this.isEmeraldTrack = false,
   });
 
@@ -137,27 +137,48 @@ class _SlidingGlassPillBarState extends State<SlidingGlassPillBar>
     final isDark = theme.brightness == Brightness.dark;
     final count = widget.items.length;
 
-    final trackColor = widget.trackColor ??
-        (widget.isEmeraldTrack
-            ? AppColors.accent.withValues(alpha: 0.95)
-            : (isDark
-                ? Colors.black.withValues(alpha: 0.25)
-                : Colors.white.withValues(alpha: 0.35)));
+    final Gradient? defaultTrackGradient = widget.trackColor != null
+        ? null
+        : LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: widget.isEmeraldTrack
+                ? (isDark
+                    ? [
+                        const Color(0xFF1F4B3B).withValues(alpha: 0.90),
+                        const Color(0xFF143126).withValues(alpha: 0.94),
+                      ]
+                    : [
+                        AppColors.accent.withValues(alpha: 0.92),
+                        const Color(0xFF1D4336).withValues(alpha: 0.95),
+                      ])
+                : (isDark
+                    ? [
+                        const Color(0xFF1A352A).withValues(alpha: 0.80),
+                        const Color(0xFF12271F).withValues(alpha: 0.86),
+                      ]
+                    : [
+                        const Color(0xFFD5EBE0).withValues(alpha: 0.78),
+                        const Color(0xFFC1E0D1).withValues(alpha: 0.84),
+                      ]),
+          );
 
     final trackBorder = widget.trackBorderColor ??
         (widget.isEmeraldTrack
-            ? Colors.white.withValues(alpha: 0.20)
+            ? Colors.white.withValues(alpha: 0.22)
             : (isDark
-                ? Colors.white.withValues(alpha: 0.12)
-                : Colors.white.withValues(alpha: 0.55)));
+                ? AppColors.brandPrimary.withValues(alpha: 0.28)
+                : AppColors.accent.withValues(alpha: 0.22)));
 
     final activeColor = widget.activeColor ??
-        (widget.isEmeraldTrack ? Colors.white : AppColors.accent);
+        (widget.isEmeraldTrack
+            ? Colors.white
+            : (isDark ? Colors.white : AppColors.accent));
 
     final inactiveColor = widget.inactiveColor ??
         (widget.isEmeraldTrack
-            ? Colors.white.withValues(alpha: 0.65)
-            : theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.72));
+            ? Colors.white.withValues(alpha: 0.70)
+            : (isDark ? const Color(0xFFBBD4C8) : const Color(0xFF28483D)));
 
     final pillRadius = (widget.borderRadius - 5).clamp(10.0, 34.0);
 
@@ -168,8 +189,8 @@ class _SlidingGlassPillBarState extends State<SlidingGlassPillBar>
           boxShadow: [
             BoxShadow(
               color: isDark
-                  ? Colors.black.withValues(alpha: 0.35)
-                  : const Color(0xFF0F172A).withValues(alpha: 0.08),
+                  ? Colors.black.withValues(alpha: 0.36)
+                  : const Color(0xFF0F2920).withValues(alpha: 0.10),
               blurRadius: 18,
               offset: const Offset(0, 6),
             ),
@@ -187,7 +208,8 @@ class _SlidingGlassPillBarState extends State<SlidingGlassPillBar>
               height: widget.height,
               padding: widget.trackPadding,
               decoration: BoxDecoration(
-                color: trackColor,
+                color: widget.trackColor,
+                gradient: defaultTrackGradient,
                 borderRadius: BorderRadius.circular(widget.borderRadius),
                 border: Border.all(color: trackBorder, width: 1.0),
               ),
@@ -251,33 +273,42 @@ class _SlidingGlassPillBarState extends State<SlidingGlassPillBar>
                                       end: Alignment.bottomRight,
                                       colors: widget.isEmeraldTrack
                                           ? [
-                                              Colors.white.withValues(alpha: 0.22),
-                                              Colors.white.withValues(alpha: 0.08),
+                                              Colors.white.withValues(alpha: 0.24),
+                                              Colors.white.withValues(alpha: 0.10),
                                             ]
-                                          : [
-                                              Colors.white.withValues(alpha: isDark ? 0.20 : 0.65),
-                                              Colors.white.withValues(alpha: isDark ? 0.05 : 0.20),
-                                            ],
+                                          : (isDark
+                                              ? [
+                                                  const Color(0xFF2F6954).withValues(alpha: 0.92),
+                                                  const Color(0xFF22503F).withValues(alpha: 0.95),
+                                                ]
+                                              : [
+                                                  Colors.white.withValues(alpha: 0.96),
+                                                  const Color(0xFFF0FAF5).withValues(alpha: 0.88),
+                                                ]),
                                     ),
                               boxShadow: [
-                                if (!widget.isEmeraldTrack && widget.pillColor == null)
+                                if (widget.pillColor == null && !widget.isEmeraldTrack && !isDark)
                                   BoxShadow(
-                                    color: Colors.white.withValues(alpha: isDark ? 0.15 : 0.85),
+                                    color: Colors.white.withValues(alpha: 0.90),
                                     blurRadius: 8,
                                     spreadRadius: -4,
-                                    offset: const Offset(0, -4),
+                                    offset: const Offset(0, -3),
                                   ),
                                 BoxShadow(
-                                  color: Colors.black.withValues(alpha: 0.08),
-                                  blurRadius: 8,
+                                  color: (isDark || widget.isEmeraldTrack)
+                                      ? Colors.black.withValues(alpha: 0.20)
+                                      : AppColors.accent.withValues(alpha: 0.14),
+                                  blurRadius: 10,
                                   offset: const Offset(0, 3),
                                 ),
                               ],
                               border: Border.all(
                                 color: widget.pillBorderColor ??
                                     (widget.isEmeraldTrack
-                                        ? Colors.white.withValues(alpha: 0.25)
-                                        : Colors.white.withValues(alpha: isDark ? 0.28 : 0.90)),
+                                        ? Colors.white.withValues(alpha: 0.28)
+                                        : (isDark
+                                            ? Colors.white.withValues(alpha: 0.26)
+                                            : Colors.white.withValues(alpha: 0.95))),
                                 width: 1.0,
                               ),
                             ),
@@ -304,59 +335,65 @@ class _SlidingGlassPillBarState extends State<SlidingGlassPillBar>
                                   _snapToIndex(i);
                                 },
                                 child: Center(
-                                  child: item.icon != null
-                                      ? Column(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            Transform.scale(
-                                              scale: 0.94 + (0.08 * proximity),
-                                              child: Icon(
-                                                item.icon,
-                                                size: 20,
-                                                color: itemColor,
-                                              ),
-                                            ),
-                                            const SizedBox(height: 2),
-                                            Text(
-                                              item.label,
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: AppTypography.label(
-                                                color: itemColor,
-                                                fontSize: 13,
-                                                fontWeight: fontWeight,
-                                              ),
-                                            ),
-                                          ],
-                                        )
-                                      : Column(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            if (item.badgeText != null)
-                                              Text(
-                                                item.badgeText!,
-                                                maxLines: 1,
-                                                style: AppTypography.amountCard(
-                                                  color: itemColor,
-                                                  fontSize: widget.badgeFontSize,
-                                                  fontWeight: proximity > 0.5
-                                                      ? FontWeight.w700
-                                                      : FontWeight.w600,
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                                    child: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: item.icon != null
+                                          ? Column(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                Transform.scale(
+                                                  scale: 0.94 + (0.08 * proximity),
+                                                  child: Icon(
+                                                    item.icon,
+                                                    size: 20,
+                                                    color: itemColor,
+                                                  ),
                                                 ),
-                                              ),
-                                            const SizedBox(height: 2),
-                                            Text(
-                                              item.label,
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: AppTypography.label(
-                                                color: itemColor,
-                                                fontSize: widget.labelFontSize,
-                                                fontWeight: fontWeight,
-                                              ),
+                                                const SizedBox(height: 2),
+                                                Text(
+                                                  item.label,
+                                                  maxLines: 1,
+                                                  overflow: TextOverflow.ellipsis,
+                                                  style: AppTypography.label(
+                                                    color: itemColor,
+                                                    fontSize: widget.labelFontSize,
+                                                    fontWeight: fontWeight,
+                                                  ),
+                                                ),
+                                              ],
+                                            )
+                                          : Column(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                if (item.badgeText != null)
+                                                  Text(
+                                                    item.badgeText!,
+                                                    maxLines: 1,
+                                                    style: AppTypography.amountCard(
+                                                      color: itemColor,
+                                                      fontSize: widget.badgeFontSize,
+                                                      fontWeight: proximity > 0.5
+                                                          ? FontWeight.w700
+                                                          : FontWeight.w600,
+                                                    ),
+                                                  ),
+                                                const SizedBox(height: 2),
+                                                Text(
+                                                  item.label,
+                                                  maxLines: 1,
+                                                  overflow: TextOverflow.ellipsis,
+                                                  style: AppTypography.label(
+                                                    color: itemColor,
+                                                    fontSize: widget.labelFontSize,
+                                                    fontWeight: fontWeight,
+                                                  ),
+                                                ),
+                                              ],
                                             ),
-                                          ],
-                                        ),
+                                    ),
+                                  ),
                                 ),
                               ),
                             );

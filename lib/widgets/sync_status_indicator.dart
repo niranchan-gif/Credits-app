@@ -6,8 +6,13 @@ import '../utils/app_colors.dart';
 
 class SyncStatusIndicator extends StatelessWidget {
   final bool compact;
+  final bool onEmeraldSurface;
 
-  const SyncStatusIndicator({super.key, this.compact = false});
+  const SyncStatusIndicator({
+    super.key,
+    this.compact = false,
+    this.onEmeraldSurface = false,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -24,50 +29,85 @@ class SyncStatusIndicator extends StatelessWidget {
 
   Widget _buildCompact(BuildContext context, SyncStatus status) {
     final IconData icon;
-    final Color color;
+    final Color iconColor;
+    final Color bgColor;
+    final Color borderColor;
     final String tooltip;
 
     switch (status) {
       case SyncStatus.synced:
         icon = LucideIcons.cloudLightning;
-        color = AppColors.success;
+        iconColor = onEmeraldSurface ? Colors.white : AppColors.success;
+        bgColor = onEmeraldSurface
+            ? Colors.white.withValues(alpha: 0.18)
+            : AppColors.success.withValues(alpha: 0.1);
+        borderColor = onEmeraldSurface
+            ? Colors.white.withValues(alpha: 0.30)
+            : Colors.transparent;
         tooltip = 'Google Drive Synced';
         break;
       case SyncStatus.syncing:
         icon = LucideIcons.refreshCw;
-        color = AppColors.accent;
+        iconColor = onEmeraldSurface ? Colors.white : AppColors.accent;
+        bgColor = onEmeraldSurface
+            ? Colors.white.withValues(alpha: 0.20)
+            : AppColors.accent.withValues(alpha: 0.1);
+        borderColor = onEmeraldSurface
+            ? Colors.white.withValues(alpha: 0.34)
+            : Colors.transparent;
         tooltip = 'Syncing...';
         break;
       case SyncStatus.waitingForInternet:
         icon = LucideIcons.wifiOff;
-        color = AppColors.warning;
+        iconColor = onEmeraldSurface ? const Color(0xFFFDE68A) : AppColors.warning;
+        bgColor = onEmeraldSurface
+            ? const Color(0xFFF59E0B).withValues(alpha: 0.22)
+            : AppColors.warning.withValues(alpha: 0.1);
+        borderColor = onEmeraldSurface
+            ? const Color(0xFFFDE68A).withValues(alpha: 0.40)
+            : Colors.transparent;
         tooltip = 'Offline - Sync Pending';
         break;
       case SyncStatus.failed:
         icon = LucideIcons.alertTriangle;
-        color = AppColors.error;
+        iconColor = onEmeraldSurface ? const Color(0xFFFECACA) : AppColors.error;
+        bgColor = onEmeraldSurface
+            ? const Color(0xFFEF4444).withValues(alpha: 0.22)
+            : AppColors.error.withValues(alpha: 0.1);
+        borderColor = onEmeraldSurface
+            ? const Color(0xFFFECACA).withValues(alpha: 0.42)
+            : Colors.transparent;
         tooltip = 'Sync Failed - Tap to retry';
         break;
       case SyncStatus.reconnect:
         icon = LucideIcons.key;
-        color = AppColors.error;
+        iconColor = onEmeraldSurface ? const Color(0xFFFECACA) : AppColors.error;
+        bgColor = onEmeraldSurface
+            ? const Color(0xFFEF4444).withValues(alpha: 0.22)
+            : AppColors.error.withValues(alpha: 0.1);
+        borderColor = onEmeraldSurface
+            ? const Color(0xFFFECACA).withValues(alpha: 0.42)
+            : Colors.transparent;
         tooltip = 'Authentication Required';
         break;
     }
 
-    Widget iconWidget = Icon(icon, color: color, size: 20);
+    Widget iconWidget = Icon(icon, color: iconColor, size: 19);
 
     if (status == SyncStatus.syncing) {
-      iconWidget = _RotatingIcon(icon: icon, color: color, size: 20);
+      iconWidget = _RotatingIcon(icon: icon, color: iconColor, size: 19);
     }
 
     return Tooltip(
       message: tooltip,
       child: Container(
-        padding: const EdgeInsets.all(8),
+        padding: EdgeInsets.all(onEmeraldSurface ? 9 : 8),
         decoration: BoxDecoration(
-          color: color.withValues( alpha: 0.1),
+          color: bgColor,
           shape: BoxShape.circle,
+          border: borderColor == Colors.transparent
+              ? null
+              : Border.all(color: borderColor, width: 1.0),
         ),
         child: iconWidget,
       ),

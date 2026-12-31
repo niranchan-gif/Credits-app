@@ -160,6 +160,8 @@ class _HomeScreenState extends State<HomeScreen> {
             items = tabMatches;
           }
 
+          final bottomClearance = MediaQuery.of(context).padding.bottom + 156.0;
+
           return Consumer<LoanProvider>(
             key: ValueKey<int>(_tab),
             builder: (context, provider, _) {
@@ -225,13 +227,13 @@ class _HomeScreenState extends State<HomeScreen> {
                         SliverFillRemaining(
                           hasScrollBody: false,
                           child: Padding(
-                            padding: const EdgeInsets.only(bottom: 136),
+                            padding: EdgeInsets.only(bottom: bottomClearance),
                             child: _emptyState(),
                           ),
                         )
                       else
                         SliverPadding(
-                          padding: const EdgeInsets.fromLTRB(16, 8, 16, 140),
+                          padding: EdgeInsets.fromLTRB(16, 6, 16, bottomClearance),
                           sliver: SliverList(
                             delegate: SliverChildBuilderDelegate(
                               (_, i) {
@@ -467,18 +469,24 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                       ),
                       const SizedBox(height: 8),
-                      Text(
-                        fmtINR(today),
-                        style: AppTypography.amountHero(
-                          color: Colors.white,
-                          fontSize: 32,
-                          fontWeight: FontWeight.w700,
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          fmtINR(today),
+                          maxLines: 1,
+                          style: AppTypography.amountHero(
+                            color: Colors.white,
+                            fontSize: 32,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                       ),
                     ],
                   ),
                 ),
-                const SyncStatusIndicator(compact: true),
+                const SizedBox(width: 12),
+                const SyncStatusIndicator(compact: true, onEmeraldSurface: true),
               ],
             ),
           ),
@@ -873,27 +881,14 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildTabs(int collect, int paid, int completed, int dummy) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     return SlidingGlassPillBar(
-      margin: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-      height: 68,
-      borderRadius: 34,
+      margin: const EdgeInsets.fromLTRB(16, 2, 16, 10),
+      height: 62,
+      borderRadius: 28,
       blur: 20,
       trackPadding: const EdgeInsets.all(5),
-      trackColor: isDark
-          ? const Color(0xFF2C2C2E).withValues(alpha: 0.92)
-          : const Color(0xFFE9ECEF),
-      trackBorderColor: isDark
-          ? Colors.white.withValues(alpha: 0.10)
-          : Colors.black.withValues(alpha: 0.06),
-      pillColor: isDark ? AppColors.accent.withValues(alpha: 0.85) : Colors.white,
-      pillBorderColor: isDark
-          ? Colors.white.withValues(alpha: 0.22)
-          : Colors.black.withValues(alpha: 0.06),
-      activeColor: isDark ? Colors.white : AppColors.accent,
-      inactiveColor: isDark ? Colors.white70 : const Color(0xFF525E59),
-      badgeFontSize: 17,
-      labelFontSize: 13,
+      badgeFontSize: 16.5,
+      labelFontSize: 13.0,
       selectedIndex: _tab,
       onChanged: (index) => setState(() => _tab = index),
       items: [
@@ -909,7 +904,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final isPaid = provider.paidTodayIds.contains(b.id);
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 8),
+      margin: const EdgeInsets.only(bottom: 7),
       child: Dismissible(
         key: Key('borrower_${b.id}'),
         direction: DismissDirection.startToEnd,
@@ -930,7 +925,7 @@ class _HomeScreenState extends State<HomeScreen> {
         background: Container(
           decoration: BoxDecoration(
             color: AppColors.accent,
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: BorderRadius.circular(18),
           ),
           alignment: Alignment.centerLeft,
           padding: const EdgeInsets.only(left: 20),
@@ -964,8 +959,12 @@ class _HomeScreenState extends State<HomeScreen> {
     final isPaid = provider.paidTodayIds.contains(b.id);
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final secondaryColor = isDark ? AppColors.textSecondaryDark : AppColors.textSecondary;
-    final amberColor = isDark ? const Color(0xFFE5A93C) : const Color(0xFFB7791F);
+    final secondaryColor =
+        isDark ? const Color(0xFFBAC8C2) : const Color(0xFF4B5E56);
+    final dueRed =
+        isDark ? const Color(0xFFF87171) : const Color(0xFFAE3434);
+    final amberColor =
+        isDark ? const Color(0xFFFBBF24) : const Color(0xFF9A5B06);
 
     // Existing conditions preserved
     final paidCount = provider.paidLoanCountsToday[b.id] ?? 0;
@@ -978,41 +977,41 @@ class _HomeScreenState extends State<HomeScreen> {
     final addrText = (b.address as String?)?.trim() ?? '';
 
     // Build Line 3: overdue & no-pay or lifecycle status (only when relevant)
-    final statusWidgets = <Widget>[];
+    final statusSpans = <InlineSpan>[];
     if (b.isDummy) {
-      statusWidgets.add(Text(
-        'Inactive',
+      statusSpans.add(TextSpan(
+        text: 'Inactive',
         style: AppTypography.status(color: secondaryColor),
       ));
     } else if (b.isClosed || balance <= 0) {
-      statusWidgets.add(Text(
-        'Closed',
+      statusSpans.add(TextSpan(
+        text: 'Closed',
         style: AppTypography.status(
           color: isDark ? AppColors.accentLight : AppColors.accent,
         ),
       ));
     } else {
       if (isOverdue) {
-        statusWidgets.add(Text(
-          '${b.loanAgeDays}d due',
-          style: AppTypography.status(color: AppColors.error),
+        statusSpans.add(TextSpan(
+          text: '${b.loanAgeDays}d due',
+          style: AppTypography.status(color: dueRed),
         ));
       }
       if (isNoPay10Plus) {
-        if (statusWidgets.isNotEmpty) {
-          statusWidgets.add(Text(
-            '  ·  ',
+        if (statusSpans.isNotEmpty) {
+          statusSpans.add(TextSpan(
+            text: '  ·  ',
             style: AppTypography.status(color: secondaryColor),
           ));
         }
-        statusWidgets.add(Text(
-          '${b.daysSinceLastPayment}d no pay',
+        statusSpans.add(TextSpan(
+          text: '${b.daysSinceLastPayment}d no pay',
           style: AppTypography.status(color: amberColor),
         ));
       }
-      if (isPaid && statusWidgets.isEmpty) {
-        statusWidgets.add(Text(
-          'Collected',
+      if (isPaid && statusSpans.isEmpty) {
+        statusSpans.add(TextSpan(
+          text: 'Collected',
           style: AppTypography.status(
             color: isDark ? AppColors.accentLight : AppColors.accent,
           ),
@@ -1021,20 +1020,24 @@ class _HomeScreenState extends State<HomeScreen> {
     }
 
     final codeColor = due
-        ? AppColors.error
+        ? dueRed
         : (isDark ? AppColors.accentLight : AppColors.accent);
 
     return GlassCard(
       enableBlur: false,
-      borderRadius: 20,
-      color: isDark ? Colors.white.withValues(alpha: 0.05) : Colors.white.withValues(alpha: 0.4),
+      borderRadius: 18,
+      color: isDark
+          ? const Color(0xFF1A2D26).withValues(alpha: 0.62)
+          : Colors.white.withValues(alpha: 0.56),
       border: Border.all(
-        color: isDark ? Colors.white.withValues(alpha: 0.1) : AppColors.accent.withValues(alpha: 0.2),
-        width: 1,
+        color: isDark
+            ? Colors.white.withValues(alpha: 0.12)
+            : AppColors.accent.withValues(alpha: 0.16),
+        width: 1.0,
       ),
       padding: EdgeInsets.zero,
       child: InkWell(
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(18),
         onTap: () async {
           await Navigator.push(
             context,
@@ -1045,18 +1048,18 @@ class _HomeScreenState extends State<HomeScreen> {
           if (mounted) provider.loadBorrowers();
         },
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              // Circular borrower code badge
+              // Compact 38dp circular borrower code badge
               Container(
-                width: 48,
-                height: 48,
-                padding: const EdgeInsets.all(5),
+                width: 38,
+                height: 38,
+                padding: const EdgeInsets.all(4),
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: codeColor.withValues(alpha: 0.12),
+                  color: codeColor.withValues(alpha: isDark ? 0.16 : 0.11),
                   border: Border.all(
                     color: codeColor.withValues(alpha: 0.28),
                     width: 1.0,
@@ -1069,81 +1072,87 @@ class _HomeScreenState extends State<HomeScreen> {
                       b.displayBorrowerCode,
                       style: AppTypography.amountList(
                         color: codeColor,
-                        fontSize: 14,
+                        fontSize: 13,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
                   ),
                 ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: 11),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    // Line 1: larger full name + right-aligned amount
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            b.name,
-                            style: AppTypography.borrowerName(
-                              color: theme.colorScheme.onSurface,
-                              fontSize: 16,
-                              fontWeight: FontWeight.w600,
-                            ),
-                            overflow: TextOverflow.ellipsis,
-                            maxLines: 1,
-                          ),
-                        ),
-                        if (hasMultipleLoans) ...[
-                          const SizedBox(width: 6),
-                          Text(
-                            '$paidCount/$totalCount',
-                            style: AppTypography.status(
-                              color: secondaryColor,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w500,
-                            ).copyWith(fontFeatures: AppTypography.tabularFeatures),
-                          ),
-                        ],
-                        const SizedBox(width: 10),
-                        Text(
-                          fmtINR(balance),
-                          style: AppTypography.amountList(
-                            color: due
-                                ? AppColors.error
-                                : (isDark ? AppColors.accentLight : AppColors.accent),
-                            fontSize: 16,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ],
+                    // Line 1: full borrower name (maximum width for Tamil names)
+                    Text(
+                      b.name,
+                      style: AppTypography.borrowerName(
+                        color: theme.colorScheme.onSurface,
+                        fontSize: 15.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                      overflow: TextOverflow.ellipsis,
+                      maxLines: 1,
                     ),
 
-                    // Line 2: address only
+                    // Line 2: address
                     if (addrText.isNotEmpty) ...[
-                      const SizedBox(height: 3),
+                      const SizedBox(height: 2),
                       Text(
                         addrText,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: AppTypography.secondary(
                           color: secondaryColor,
-                          fontSize: 13,
+                          fontSize: 12.5,
                           fontWeight: FontWeight.w400,
                         ),
                       ),
                     ],
 
                     // Line 3: overdue & no-payment status (only when relevant)
-                    if (statusWidgets.isNotEmpty) ...[
-                      const SizedBox(height: 4),
-                      Row(children: statusWidgets),
+                    if (statusSpans.isNotEmpty) ...[
+                      const SizedBox(height: 2.5),
+                      Text.rich(
+                        TextSpan(children: statusSpans),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ],
                   ],
                 ),
+              ),
+              const SizedBox(width: 10),
+              // Trailing: amount vertically centered in the middle of the borrower tile
+              Column(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    fmtINR(balance),
+                    style: AppTypography.amountList(
+                      color: due
+                          ? dueRed
+                          : (isDark ? AppColors.accentLight : AppColors.accent),
+                      fontSize: 15.5,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  if (hasMultipleLoans) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      '$paidCount/$totalCount',
+                      style: AppTypography.status(
+                        color: secondaryColor,
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w500,
+                      ).copyWith(fontFeatures: AppTypography.tabularFeatures),
+                    ),
+                  ],
+                ],
               ),
             ],
           ),

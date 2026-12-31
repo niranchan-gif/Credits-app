@@ -123,62 +123,75 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
     return ValueListenableBuilder<bool>(
       valueListenable: BackupFreshnessService.isReadOnlyMode,
       builder: (context, isReadOnly, _) {
-        return PopScope(
-          canPop: false,
-          onPopInvokedWithResult: (didPop, _) async {
-            if (didPop) return;
-            if (AppKeyboardController.instance.isVisible) {
-              AppKeyboardController.instance.hide();
-              return;
-            }
-            if (_currentIndex != 0) {
-              setState(() => _currentIndex = 0);
-              return;
-            }
-            final shouldExit = await _showExitDialog(context);
-            if (shouldExit) {
-              SystemNavigator.pop();
-            }
-          },
-          child: Scaffold(
-            backgroundColor: Colors.transparent,
-            extendBody: true,
-            body: Stack(
-              children: [
-                Column(
-                  children: [
-                    if (isReadOnly) const ReadOnlyBanner(),
-                    Expanded(
-                      child: SmoothAnimatedIndexedStack(
-                        index: _currentIndex,
-                        children: _pages,
+        return AnnotatedRegion<SystemUiOverlayStyle>(
+          value: SystemUiOverlayStyle(
+            statusBarColor: Colors.transparent,
+            statusBarIconBrightness: isDark ? Brightness.light : Brightness.dark,
+            statusBarBrightness: isDark ? Brightness.dark : Brightness.light,
+          ),
+          child: PopScope(
+            canPop: false,
+            onPopInvokedWithResult: (didPop, _) async {
+              if (didPop) return;
+              if (_isFabOpen) {
+                setState(() => _isFabOpen = false);
+                return;
+              }
+              if (AppKeyboardController.instance.isVisible) {
+                AppKeyboardController.instance.hide();
+                return;
+              }
+              if (_currentIndex != 0) {
+                setState(() => _currentIndex = 0);
+                return;
+              }
+              final shouldExit = await _showExitDialog(context);
+              if (shouldExit) {
+                SystemNavigator.pop();
+              }
+            },
+            child: Scaffold(
+              backgroundColor: Colors.transparent,
+              extendBody: true,
+              body: Stack(
+                children: [
+                  Column(
+                    children: [
+                      if (isReadOnly) const ReadOnlyBanner(),
+                      Expanded(
+                        child: SmoothAnimatedIndexedStack(
+                          index: _currentIndex,
+                          children: _pages,
+                        ),
                       ),
-                    ),
-                  ],
-                ),
-                // Tap-outside scrim when speed-dial pills are open
-                if (_isFabOpen)
-                  Positioned.fill(
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: () => setState(() => _isFabOpen = false),
-                      child: AnimatedOpacity(
-                        duration: const Duration(milliseconds: 180),
-                        opacity: _isFabOpen ? 1.0 : 0.0,
-                        child: Container(
-                          color: Colors.black.withValues(alpha: 0.18),
+                    ],
+                  ),
+                  // Tap-outside scrim when speed-dial pills are open
+                  if (_isFabOpen)
+                    Positioned.fill(
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () => setState(() => _isFabOpen = false),
+                        child: AnimatedOpacity(
+                          duration: const Duration(milliseconds: 180),
+                          opacity: _isFabOpen ? 1.0 : 0.0,
+                          child: Container(
+                            color: Colors.black.withValues(alpha: 0.18),
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                // Side '+' speed-dial + 2 spawned pills
-                _buildSideFabSpeedDial(isReadOnly),
-              ],
+                  // Side '+' speed-dial + 2 spawned pills
+                  _buildSideFabSpeedDial(isReadOnly),
+                ],
+              ),
+              bottomNavigationBar: _buildFloatingGlassNavBar(),
             ),
-            bottomNavigationBar: _buildFloatingGlassNavBar(),
           ),
         );
       },
@@ -192,8 +205,10 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       padding: EdgeInsets.fromLTRB(20, 0, 20, bottomPadding > 0 ? bottomPadding + 6 : 14),
       child: SlidingGlassPillBar(
         height: 62,
-        borderRadius: 30,
-        blur: 35,
+        borderRadius: 28,
+        blur: 24,
+        trackPadding: const EdgeInsets.all(5),
+        labelFontSize: 13.0,
         isEmeraldTrack: true,
         selectedIndex: _currentIndex,
         onChanged: (index) {
@@ -214,7 +229,8 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
 
   Widget _buildSideFabSpeedDial(bool isReadOnly) {
     final bottomPadding = MediaQuery.of(context).padding.bottom;
-    final double navBottomOffset = (bottomPadding > 0 ? bottomPadding + 6.0 : 14.0) + 62.0 + 12.0;
+    final double navBottomOffset =
+        (bottomPadding > 0 ? bottomPadding + 6.0 : 14.0) + 62.0 + 12.0;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Positioned(
@@ -275,7 +291,9 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                   color: isReadOnly
                       ? (isDark ? Colors.white12 : Colors.grey.shade400)
                       : (_isFabOpen
-                          ? (isDark ? AppColors.surfaceDark.withValues(alpha: 0.92) : Colors.white.withValues(alpha: 0.92))
+                          ? (isDark
+                              ? AppColors.surfaceDark.withValues(alpha: 0.92)
+                              : Colors.white.withValues(alpha: 0.92))
                           : AppColors.accent.withValues(alpha: 0.92)),
                   shape: CircleBorder(
                     side: BorderSide(
