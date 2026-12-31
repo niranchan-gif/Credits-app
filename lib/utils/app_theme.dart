@@ -1,15 +1,21 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'app_colors.dart';
+import 'app_typography.dart';
 import 'smooth_page_transition.dart';
 
 class AppTheme {
   static ThemeData get lightTheme {
-    final baseTextTheme = GoogleFonts.manropeTextTheme();
+    final textTheme = AppTypography.buildTextTheme(
+      primaryColor: AppColors.textPrimary,
+      secondaryColor: AppColors.textSecondary,
+    );
+
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.light,
-      scaffoldBackgroundColor: Colors.transparent, // Glassmorphism base
+      fontFamily: AppTypography.fontFamily,
+      fontFamilyFallback: AppTypography.fontFamilyFallback,
+      scaffoldBackgroundColor: Colors.transparent,
       primaryColor: AppColors.accent,
       colorScheme: const ColorScheme.light(
         primary: AppColors.accent,
@@ -20,68 +26,26 @@ class AppTheme {
         error: AppColors.error,
         outline: AppColors.cardBorderLight,
       ),
-      listTileTheme: const ListTileThemeData(
+      listTileTheme: ListTileThemeData(
         iconColor: AppColors.accent,
-        titleTextStyle: TextStyle(
+        titleTextStyle: AppTypography.borrowerName(
           color: AppColors.textPrimary,
-          fontWeight: FontWeight.bold,
           fontSize: 15,
-          letterSpacing: -0.2,
-        ),
-        subtitleTextStyle: TextStyle(
-          color: AppColors.textSecondary,
-          fontSize: 12,
-          letterSpacing: 0.1,
-        ),
-      ),
-      textTheme: baseTextTheme.copyWith(
-        displayLarge: const TextStyle(
-          color: AppColors.textPrimary,
-          fontWeight: FontWeight.w800,
-          letterSpacing: -1.0,
-        ),
-        displayMedium: const TextStyle(
-          color: AppColors.textPrimary,
-          fontWeight: FontWeight.w700,
-          letterSpacing: -0.6,
-        ),
-        titleLarge: const TextStyle(
-          color: AppColors.textPrimary,
-          fontWeight: FontWeight.w700,
-          letterSpacing: -0.3,
-        ),
-        titleMedium: const TextStyle(
-          color: AppColors.textPrimary,
           fontWeight: FontWeight.w600,
-          letterSpacing: -0.1,
         ),
-        bodyLarge: const TextStyle(
-          color: AppColors.textPrimary,
-          fontWeight: FontWeight.w500,
-          letterSpacing: 0.1,
-        ),
-        bodyMedium: const TextStyle(
+        subtitleTextStyle: AppTypography.secondary(
           color: AppColors.textSecondary,
-          letterSpacing: 0.1,
-        ),
-        labelLarge: const TextStyle(
-          color: AppColors.textPrimary,
-          fontWeight: FontWeight.w700,
-          letterSpacing: 0.2,
+          fontSize: 12.5,
         ),
       ),
-      appBarTheme: const AppBarTheme(
+      textTheme: textTheme,
+      appBarTheme: AppBarTheme(
         backgroundColor: Colors.transparent,
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: true,
-        iconTheme: IconThemeData(color: AppColors.textPrimary),
-        titleTextStyle: TextStyle(
-          color: AppColors.textPrimary,
-          fontSize: 19,
-          fontWeight: FontWeight.w700,
-          letterSpacing: -0.3,
-        ),
+        iconTheme: const IconThemeData(color: AppColors.textPrimary),
+        titleTextStyle: AppTypography.screenTitle(color: AppColors.textPrimary),
       ),
       cardTheme: CardThemeData(
         color: AppColors.surface,
@@ -102,26 +66,27 @@ class AppTheme {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),
           ),
-          textStyle: const TextStyle(
-            fontSize: 15,
-            fontWeight: FontWeight.w700,
-            letterSpacing: 0.2,
+          textStyle: AppTypography.label(
+            color: Colors.white,
+            fontSize: 14,
+            fontWeight: FontWeight.w600,
           ),
         ),
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
           foregroundColor: AppColors.accent,
-          textStyle: const TextStyle(
-            fontWeight: FontWeight.w700,
-            letterSpacing: 0.1,
+          textStyle: AppTypography.label(
+            color: AppColors.accent,
+            fontSize: 14,
+            fontWeight: FontWeight.w600,
           ),
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: Colors.white.withValues(alpha: 0.35),
-        hintStyle: const TextStyle(color: AppColors.textTertiary, fontSize: 14),
+        hintStyle: AppTypography.body(color: AppColors.textTertiary, fontSize: 14),
         contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(16),
@@ -152,7 +117,7 @@ class AppTheme {
         },
       ),
       dialogTheme: DialogThemeData(
-        backgroundColor: AppColors.surface, // Removed transparent to fix invisible dialogs
+        backgroundColor: AppColors.surface,
         elevation: 0,
         shadowColor: Colors.black.withValues(alpha: 0.12),
         shape: RoundedRectangleBorder(
@@ -161,7 +126,7 @@ class AppTheme {
         ),
       ),
       bottomSheetTheme: const BottomSheetThemeData(
-        backgroundColor: Colors.transparent, // Glassmorphism handle this internally
+        backgroundColor: Colors.transparent,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
         ),
@@ -170,11 +135,17 @@ class AppTheme {
   }
 
   static ThemeData get darkTheme {
-    final baseTextTheme = GoogleFonts.manropeTextTheme();
+    final textTheme = AppTypography.buildTextTheme(
+      primaryColor: AppColors.textPrimaryDark,
+      secondaryColor: AppColors.textSecondaryDark,
+    );
+
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.dark,
-      scaffoldBackgroundColor: Colors.transparent, // Glassmorphism base
+      fontFamily: AppTypography.fontFamily,
+      fontFamilyFallback: AppTypography.fontFamilyFallback,
+      scaffoldBackgroundColor: Colors.transparent,
       primaryColor: AppColors.accent,
       colorScheme: const ColorScheme.dark(
         primary: AppColors.accent,
@@ -185,68 +156,26 @@ class AppTheme {
         error: AppColors.error,
         outline: AppColors.cardBorderDark,
       ),
-      listTileTheme: const ListTileThemeData(
+      listTileTheme: ListTileThemeData(
         iconColor: AppColors.accentLight,
-        titleTextStyle: TextStyle(
+        titleTextStyle: AppTypography.borrowerName(
           color: AppColors.textPrimaryDark,
-          fontWeight: FontWeight.bold,
           fontSize: 15,
-          letterSpacing: -0.2,
-        ),
-        subtitleTextStyle: TextStyle(
-          color: AppColors.textSecondaryDark,
-          fontSize: 12,
-          letterSpacing: 0.1,
-        ),
-      ),
-      textTheme: baseTextTheme.copyWith(
-        displayLarge: const TextStyle(
-          color: AppColors.textPrimaryDark,
-          fontWeight: FontWeight.w800,
-          letterSpacing: -1.0,
-        ),
-        displayMedium: const TextStyle(
-          color: AppColors.textPrimaryDark,
-          fontWeight: FontWeight.w700,
-          letterSpacing: -0.6,
-        ),
-        titleLarge: const TextStyle(
-          color: AppColors.textPrimaryDark,
-          fontWeight: FontWeight.w700,
-          letterSpacing: -0.3,
-        ),
-        titleMedium: const TextStyle(
-          color: AppColors.textPrimaryDark,
           fontWeight: FontWeight.w600,
-          letterSpacing: -0.1,
         ),
-        bodyLarge: const TextStyle(
-          color: AppColors.textPrimaryDark,
-          fontWeight: FontWeight.w500,
-          letterSpacing: 0.1,
-        ),
-        bodyMedium: const TextStyle(
+        subtitleTextStyle: AppTypography.secondary(
           color: AppColors.textSecondaryDark,
-          letterSpacing: 0.1,
-        ),
-        labelLarge: const TextStyle(
-          color: AppColors.textPrimaryDark,
-          fontWeight: FontWeight.w700,
-          letterSpacing: 0.2,
+          fontSize: 12.5,
         ),
       ),
-      appBarTheme: const AppBarTheme(
+      textTheme: textTheme,
+      appBarTheme: AppBarTheme(
         backgroundColor: Colors.transparent,
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: true,
-        iconTheme: IconThemeData(color: AppColors.textPrimaryDark),
-        titleTextStyle: TextStyle(
-          color: AppColors.textPrimaryDark,
-          fontSize: 19,
-          fontWeight: FontWeight.w700,
-          letterSpacing: -0.3,
-        ),
+        iconTheme: const IconThemeData(color: AppColors.textPrimaryDark),
+        titleTextStyle: AppTypography.screenTitle(color: AppColors.textPrimaryDark),
       ),
       cardTheme: CardThemeData(
         color: AppColors.surfaceDark,
@@ -266,26 +195,27 @@ class AppTheme {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),
           ),
-          textStyle: const TextStyle(
-            fontSize: 15,
-            fontWeight: FontWeight.w700,
-            letterSpacing: 0.2,
+          textStyle: AppTypography.label(
+            color: Colors.white,
+            fontSize: 14,
+            fontWeight: FontWeight.w600,
           ),
         ),
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
           foregroundColor: AppColors.accentLight,
-          textStyle: const TextStyle(
-            fontWeight: FontWeight.w700,
-            letterSpacing: 0.1,
+          textStyle: AppTypography.label(
+            color: AppColors.accentLight,
+            fontSize: 14,
+            fontWeight: FontWeight.w600,
           ),
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: Colors.black.withValues(alpha: 0.25),
-        hintStyle: const TextStyle(color: AppColors.textTertiaryDark, fontSize: 14),
+        hintStyle: AppTypography.body(color: AppColors.textTertiaryDark, fontSize: 14),
         contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(16),
@@ -316,7 +246,7 @@ class AppTheme {
         },
       ),
       dialogTheme: DialogThemeData(
-        backgroundColor: AppColors.surfaceDark, // Removed transparent to fix invisible dialogs
+        backgroundColor: AppColors.surfaceDark,
         elevation: 0,
         shadowColor: Colors.black.withValues(alpha: 0.5),
         shape: RoundedRectangleBorder(
@@ -325,7 +255,7 @@ class AppTheme {
         ),
       ),
       bottomSheetTheme: const BottomSheetThemeData(
-        backgroundColor: Colors.transparent, // Glassmorphism handle this internally
+        backgroundColor: Colors.transparent,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
         ),
@@ -333,5 +263,3 @@ class AppTheme {
     );
   }
 }
-
-

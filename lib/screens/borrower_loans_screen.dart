@@ -14,6 +14,7 @@ import '../providers/loan_provider.dart';
 import '../utils/actions.dart';
 import '../utils/fmt.dart';
 import '../utils/app_colors.dart';
+import '../utils/app_typography.dart';
 import '../widgets/glass_card.dart';
 import 'add_borrower_screen.dart';
 import 'add_loan_screen.dart';
@@ -546,7 +547,9 @@ class _BorrowerLoansScreenState extends State<BorrowerLoansScreen> {
                 color: Colors.transparent,
                 child: Text(
                   b.name,
-                  style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.bold, fontSize: 28),
+                  style: AppTypography.screenTitle(
+                    color: Theme.of(context).colorScheme.onSurface,
+                  ).copyWith(fontSize: 22, height: 1.3),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -752,11 +755,18 @@ class _BorrowerLoansScreenState extends State<BorrowerLoansScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.65), fontSize: 13)),
+          Text(label, style: AppTypography.secondary(color: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.75), fontSize: 12.5)),
           const SizedBox(height: 4),
           FittedBox(
             fit: BoxFit.scaleDown,
-            child: Text(value, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 19, color: Theme.of(context).colorScheme.onSurface)),
+            child: Text(
+              value,
+              style: AppTypography.amountCard(
+                color: Theme.of(context).colorScheme.onSurface,
+                fontSize: 17,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
           ),
         ],
       ),

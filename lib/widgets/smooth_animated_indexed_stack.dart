@@ -14,7 +14,7 @@ class SmoothAnimatedIndexedStack extends StatefulWidget {
     super.key,
     required this.index,
     required this.children,
-    this.duration = const Duration(milliseconds: 280),
+    this.duration = const Duration(milliseconds: 220),
   });
 
   @override

@@ -11,6 +11,7 @@ import '../services/excel_export_service.dart';
 import '../utils/actions.dart';
 import '../utils/fmt.dart';
 import '../utils/app_colors.dart';
+import '../utils/app_typography.dart';
 import '../widgets/glass_card.dart';
 import '../services/backup_freshness_service.dart';
 
@@ -353,7 +354,14 @@ class _LoanDetailScreenState extends State<LoanDetailScreen> {
                     ),
                   ],
                 ),
-                Text(fmtINR(balance), style: TextStyle(color: balance > 0 ? AppColors.error : AppColors.success, fontWeight: FontWeight.bold, fontSize: 28)),
+                Text(
+                  fmtINR(balance),
+                  style: AppTypography.amountHero(
+                    color: balance > 0 ? AppColors.error : AppColors.success,
+                    fontSize: 30,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
               ],
             ),
             const SizedBox(height: 24),
@@ -409,9 +417,9 @@ class _LoanDetailScreenState extends State<LoanDetailScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant.withValues( alpha: 0.6), fontSize: 10)),
+        Text(label, style: AppTypography.secondary(color: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.7), fontSize: 12)),
         const SizedBox(height: 4),
-        Text(value, style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.bold, fontSize: 14)),
+        Text(value, style: AppTypography.amountList(color: Theme.of(context).colorScheme.onSurface, fontSize: 15, fontWeight: FontWeight.w600)),
       ],
     );
   }
@@ -437,7 +445,14 @@ class _LoanDetailScreenState extends State<LoanDetailScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(fmtINR(p.amount), style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Theme.of(context).colorScheme.onSurface)),
+                      Text(
+                        fmtINR(p.amount),
+                        style: AppTypography.amountList(
+                          color: Theme.of(context).colorScheme.onSurface,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
                       if (p.notes != null) Text(p.notes!, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant.withValues( alpha: 0.6), fontSize: 12), maxLines: 1, overflow: TextOverflow.ellipsis),
                     ],
                   ),

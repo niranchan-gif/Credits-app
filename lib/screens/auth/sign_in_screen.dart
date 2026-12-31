@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -14,6 +13,7 @@ import '../../services/json_restore_service.dart';
 import '../../services/google_drive_json_backup_service.dart';
 import '../../services/legacy_drive_backup_migration_service.dart';
 import '../../utils/app_colors.dart';
+import '../../utils/app_typography.dart';
 import '../app_lock_wrapper.dart';
 import '../drive_folder_selection_screen.dart';
 import '../main_navigation_screen.dart';
@@ -386,23 +386,13 @@ class _SignInScreenState extends State<SignInScreen>
                           // Title
                                   Text(
                                     'Sign In',
-                                    style: GoogleFonts.outfit(
-                                      fontSize: 24,
-                                      fontWeight: FontWeight.w700,
-                                      color: textColor,
-                                      letterSpacing: 0.2,
-                                    ),
+                                    style: AppTypography.screenTitle(color: textColor),
                                     textAlign: TextAlign.center,
                                   ),
                                   const SizedBox(height: 8),
                                   Text(
                                     'Connect your Google Account to automatically sync and safeguard your loan records.',
-                                    style: GoogleFonts.outfit(
-                                      fontSize: 13.5,
-                                      color: subtextColor,
-                                      fontWeight: FontWeight.w400,
-                                      height: 1.45,
-                                    ),
+                                    style: AppTypography.body(color: subtextColor),
                                     textAlign: TextAlign.center,
                                   ),
                                   const SizedBox(height: 28),
@@ -427,9 +417,9 @@ class _SignInScreenState extends State<SignInScreen>
                                           Expanded(
                                             child: Text(
                                               _errorMessage!,
-                                              style: GoogleFonts.outfit(
-                                                fontSize: 13,
+                                              style: AppTypography.secondary(
                                                 color: AppColors.error,
+                                                fontSize: 13,
                                                 fontWeight: FontWeight.w500,
                                               ),
                                             ),
@@ -483,10 +473,10 @@ class _SignInScreenState extends State<SignInScreen>
                                                 const SizedBox(width: 12),
                                                 Text(
                                                   'Continue with Google',
-                                                  style: GoogleFonts.outfit(
-                                                    fontSize: 15.5,
+                                                  style: AppTypography.label(
+                                                    color: Colors.white,
+                                                    fontSize: 14.5,
                                                     fontWeight: FontWeight.w600,
-                                                    letterSpacing: 0.2,
                                                   ),
                                                 ),
                                               ],
@@ -511,10 +501,9 @@ class _SignInScreenState extends State<SignInScreen>
                                         Flexible(
                                           child: Text(
                                             'Encrypted • Private Google Drive storage',
-                                            style: GoogleFonts.outfit(
-                                              fontSize: 12,
+                                            style: AppTypography.secondary(
                                               color: subtextColor.withValues(alpha: 0.7),
-                                              fontWeight: FontWeight.w400,
+                                              fontSize: 12,
                                             ),
                                             overflow: TextOverflow.ellipsis,
                                           ),

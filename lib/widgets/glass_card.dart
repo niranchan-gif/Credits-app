@@ -7,6 +7,7 @@ class GlassCard extends StatelessWidget {
   final EdgeInsetsGeometry? margin;
   final double borderRadius;
   final double blur;
+  final bool enableBlur;
   final Color? color;
   final Gradient? gradient;
   final Border? border;
@@ -20,6 +21,7 @@ class GlassCard extends StatelessWidget {
     this.margin,
     this.borderRadius = 20.0,
     this.blur = 15.0,
+    this.enableBlur = true,
     this.color,
     this.gradient,
     this.border,
@@ -59,26 +61,30 @@ class GlassCard extends StatelessWidget {
             )
           ];
 
-    Widget content = RepaintBoundary(
-      child: ClipRRect(
+    Widget surface = Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(borderRadius),
+        color: gradient == null ? (color ?? defaultColor) : null,
+        gradient: gradient,
+        border: border ?? defaultBorder,
+      ),
+      child: Padding(
+        padding: padding ?? EdgeInsets.zero,
+        child: child,
+      ),
+    );
+
+    if (enableBlur && blur > 0) {
+      surface = ClipRRect(
         borderRadius: BorderRadius.circular(borderRadius),
         child: BackdropFilter(
           filter: ImageFilter.blur(sigmaX: blur, sigmaY: blur, tileMode: TileMode.decal),
-          child: Container(
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(borderRadius),
-              color: gradient == null ? (color ?? defaultColor) : null,
-              gradient: gradient,
-              border: border ?? defaultBorder,
-            ),
-            child: Padding(
-              padding: padding ?? EdgeInsets.zero,
-              child: child,
-            ),
-          ),
+          child: surface,
         ),
-      ),
-    );
+      );
+    }
+
+    Widget content = RepaintBoundary(child: surface);
 
     // Apply shadow by wrapping in a decorated container if needed
     if ((boxShadow ?? defaultShadow).isNotEmpty) {

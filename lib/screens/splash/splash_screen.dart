@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import '../../services/notification_service.dart';
 import '../../services/auto_backup_manager.dart';
@@ -338,7 +337,8 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
                               children: [
                                 Text(
                                   'Credits',
-                                  style: GoogleFonts.leagueSpartan(
+                                  style: TextStyle(
+                                    fontFamily: 'Inter',
                                     fontSize: 30,
                                     fontWeight: FontWeight.w700,
                                     color: Colors.white.withValues(alpha: 0.95 * _textFadeAnim.value),
@@ -355,7 +355,8 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
                                 const SizedBox(height: 6),
                                 Text(
                                   '',
-                                  style: GoogleFonts.manrope(
+                                  style: TextStyle(
+                                    fontFamily: 'Inter',
                                     fontSize: 10.5,
                                     fontWeight: FontWeight.w700,
                                     color: const Color(0xFFDAA464).withValues(alpha: 0.85 * _textFadeAnim.value),

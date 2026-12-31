@@ -6,6 +6,7 @@ import 'package:lucide_icons/lucide_icons.dart';
 import '../providers/loan_provider.dart';
 import '../utils/fmt.dart';
 import '../utils/app_colors.dart';
+import '../utils/app_typography.dart';
 import '../widgets/premium_card.dart';
 import '../services/google_drive_service.dart';
 import '../widgets/app_keyboard/app_keyboard.dart';
@@ -443,10 +444,10 @@ class _ServiceCostScreenState extends State<ServiceCostScreen> {
                                   children: [
                                     Text(
                                       fmtINR(sc.amount),
-                                      style: const TextStyle(
-                                        fontWeight: FontWeight.bold,
-                                        fontSize: 16,
+                                      style: AppTypography.amountList(
                                         color: AppColors.error,
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.w600,
                                       ),
                                     ),
                                     const SizedBox(height: 4),
@@ -495,9 +496,22 @@ class _ServiceCostScreenState extends State<ServiceCostScreen> {
             const SizedBox(height: 16),
             FittedBox(
               fit: BoxFit.scaleDown,
-              child: Text(value, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: Theme.of(context).colorScheme.onSurface)),
+              child: Text(
+                value,
+                style: AppTypography.amountCard(
+                  color: Theme.of(context).colorScheme.onSurface,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
             ),
-            Text(label, style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+            Text(
+              label,
+              style: AppTypography.secondary(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                fontSize: 12,
+              ),
+            ),
           ],
         ),
       ),

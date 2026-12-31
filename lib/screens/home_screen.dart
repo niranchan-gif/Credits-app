@@ -1,6 +1,4 @@
-import 'dart:ui';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
 import 'package:lucide_icons/lucide_icons.dart';
@@ -11,11 +9,10 @@ import '../models/loan.dart';
 import '../models/payment.dart';
 import '../utils/fmt.dart';
 import '../utils/app_colors.dart';
-import '../widgets/premium_card.dart';
-import '../widgets/sync_status_indicator.dart';
-import '../widgets/quick_add_dialog.dart';
+import '../utils/app_typography.dart';
 import '../widgets/glass_card.dart';
-import 'add_borrower_screen.dart';
+import '../widgets/sliding_glass_pill_bar.dart';
+import '../widgets/sync_status_indicator.dart';
 import 'borrower_loans_screen.dart';
 import '../services/backup_freshness_service.dart';
 import '../widgets/app_keyboard/app_keyboard.dart';
@@ -28,6 +25,7 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   int _tab = 0;
+  bool _isSearchOpen = false;
   final _searchCtrl = TextEditingController();
   final _searchFocusNode = FocusNode();
   final _searchFilterCtrl = TextEditingController();
@@ -58,11 +56,6 @@ class _HomeScreenState extends State<HomeScreen> {
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: Consumer<LoanProvider>(
         builder: (context, provider, _) {
-          final summary = provider.globalSummary;
-
-          final totalDue = (summary['totalDue'] ?? 0.0) as double;
-          final totalCollected = (summary['totalCollected'] ?? 0.0) as double;
-          final totalPending = (summary['totalPending'] ?? 0.0) as double;
           final todayCollection = provider.todayCollection;
 
           final collectList = provider.collectBorrowers;
@@ -182,24 +175,22 @@ class _HomeScreenState extends State<HomeScreen> {
                     removeTop: true,
                     child: CustomScrollView(
                       slivers: [
-                        SliverToBoxAdapter(child: _buildHeader(totalDue, totalCollected, totalPending, todayCollection, provider)),
-                        SliverPadding(
-                          padding: const EdgeInsets.fromLTRB(16, 6, 16, 4),
-                          sliver: SliverToBoxAdapter(
-                            child: _buildSearch(allAddresses, addressCounts, provider),
+                        SliverToBoxAdapter(
+                          child: _buildHeader(
+                            todayCollection,
+                            allAddresses,
+                            addressCounts,
+                            provider,
                           ),
                         ),
-                      SliverPadding(
-                        padding: const EdgeInsets.fromLTRB(16, 2, 16, 12),
-                        sliver: SliverToBoxAdapter(
+                        SliverToBoxAdapter(
                           child: _buildTabs(
-                            _query.trim().isNotEmpty ? matchingCollect.length : collectList.length, 
-                            _query.trim().isNotEmpty ? matchingPaid.length : paidList.length, 
-                            _query.trim().isNotEmpty ? matchingClosed.length : completedList.length, 
+                            _query.trim().isNotEmpty ? matchingCollect.length : collectList.length,
+                            _query.trim().isNotEmpty ? matchingPaid.length : paidList.length,
+                            _query.trim().isNotEmpty ? matchingClosed.length : completedList.length,
                             _query.trim().isNotEmpty ? matchingDummy.length : dummyList.length,
                           ),
                         ),
-                      ),
                       if (isCrossTab && crossTabMessage != null)
                         SliverToBoxAdapter(
                           child: Padding(
@@ -231,10 +222,16 @@ class _HomeScreenState extends State<HomeScreen> {
                           ),
                         ),
                       if (items.isEmpty)
-                        SliverFillRemaining(hasScrollBody: false, child: _emptyState())
+                        SliverFillRemaining(
+                          hasScrollBody: false,
+                          child: Padding(
+                            padding: const EdgeInsets.only(bottom: 136),
+                            child: _emptyState(),
+                          ),
+                        )
                       else
                         SliverPadding(
-                          padding: const EdgeInsets.fromLTRB(20, 0, 20, 100),
+                          padding: const EdgeInsets.fromLTRB(16, 8, 16, 140),
                           sliver: SliverList(
                             delegate: SliverChildBuilderDelegate(
                               (_, i) {
@@ -256,524 +253,306 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildHeader(double due, double collected, double pending, double today, LoanProvider provider) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    
-    return ClipRRect(
-      borderRadius: const BorderRadius.vertical(bottom: Radius.circular(36)),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 25, sigmaY: 25),
-        child: Container(
-          width: double.infinity,
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: isDark
-                  ? [
-                      Colors.white.withValues(alpha: 0.12),
-                      Colors.white.withValues(alpha: 0.03),
-                    ]
-                  : [
-                      Colors.white.withValues(alpha: 0.65),
-                      Colors.white.withValues(alpha: 0.25),
-                    ],
-            ),
-            border: Border(
-              bottom: BorderSide(
-                color: Colors.white.withValues(alpha: isDark ? 0.2 : 0.8),
-                width: 1.5,
-              ),
-            ),
-          ),
-          child: Stack(
+  Widget _buildHeader(
+    double today,
+    List<String> addresses,
+    Map<String, int> counts,
+    LoanProvider provider,
+  ) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final borderColor = isDark ? AppColors.cardBorderDark : AppColors.cardBorderLight;
+    final hasActiveFilter = (_selectedAddress != null && _selectedAddress!.isNotEmpty) || _filter10PlusDays;
+    final dateLabel = DateFormat('EEE, d MMM yyyy').format(DateTime.now());
+
+    return Padding(
+      padding: EdgeInsets.fromLTRB(16, MediaQuery.of(context).padding.top + 10, 16, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Glossy top edge highlight for water drop effect
-          Positioned(
-            top: 0,
-            left: 30,
-            right: 30,
-            height: 12,
-            child: Container(
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(10),
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [
-                    Colors.white.withValues(alpha: isDark ? 0.15 : 0.6),
-                    Colors.white.withValues(alpha: 0.0),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          // Decorative Background Elements
-          Positioned(
-            top: -40,
-            right: -40,
-            child: Container(
-              width: 180,
-              height: 180,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.08),
-              ),
-            ),
-          ),
-          Positioned(
-            top: 80,
-            left: -50,
-            child: Container(
-              width: 140,
-              height: 140,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: Theme.of(context).colorScheme.secondary.withValues(alpha: 0.06),
-              ),
-            ),
-          ),
-          Padding(
-            padding: EdgeInsets.fromLTRB(16, MediaQuery.of(context).padding.top + 12, 16, 12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Hero(
-                      tag: 'logo_hero',
-                      child: Container(
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(20),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
-                              blurRadius: 16,
-                              offset: const Offset(0, 4),
-                            ),
-                          ],
-                        ),
-                        child: Image.asset(
-                          'assets/icon/logo.png',
-                          height: 38, // Refined size
-                          fit: BoxFit.contain,
-                        ),
-                      ),
-                    ),
-                    const SyncStatusIndicator(compact: true),
-                  ],
-                ),
-                const SizedBox(height: 24),
-                Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-              // 1. Financial Element: Trending Up (Top Right)
-              Positioned(
-                top: -15,
-                right: -10,
-                child: Icon(
-                  LucideIcons.trendingUp,
-                  size: 80,
-                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.10),
-                ),
-              ),
-              // 2. Financial Element: Pie Chart (Bottom Left)
-              Positioned(
-                bottom: -20,
-                left: -15,
-                child: Transform.rotate(
-                  angle: -0.2,
-                  child: Icon(
-                    LucideIcons.pieChart,
-                    size: 90,
-                    color: Theme.of(context).colorScheme.secondary.withValues(alpha: 0.12),
+          // Top bar: Compact Date & Day on left, Search & Filter icons on right
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  dateLabel,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.label(
+                    color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondary,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500,
                   ),
                 ),
               ),
-              PremiumCard(
-                padding: EdgeInsets.zero,
-                borderRadius: 32,
-                gradient: AppColors.primaryGradient, // Back to actual app green
-                child: Stack(
-                  children: [
-                    // Inner professional watermark icon
-                    Positioned(
-                      right: -20,
-                      bottom: -20,
-                      child: Icon(
-                        LucideIcons.banknote,
-                        size: 120,
-                        color: Colors.white.withValues(alpha: 0.10),
+              IconButton(
+                tooltip: 'Search',
+                visualDensity: VisualDensity.compact,
+                onPressed: () {
+                  setState(() {
+                    _isSearchOpen = !_isSearchOpen;
+                    if (_isSearchOpen) {
+                      WidgetsBinding.instance.addPostFrameCallback((_) {
+                        if (!mounted) return;
+                        if (AppKeyboardController.instance.useNativeKeyboard) {
+                          _searchFocusNode.requestFocus();
+                        } else {
+                          AppKeyboardController.instance.attach(
+                            controller: _searchCtrl,
+                            focusNode: _searchFocusNode,
+                            type: AppKeyboardType.text,
+                            action: AppKeyboardAction.search,
+                            label: 'Search Borrowers',
+                            onChanged: (v) => setState(() => _query = v),
+                          );
+                        }
+                      });
+                    } else {
+                      _searchCtrl.clear();
+                      _query = '';
+                      _searchFocusNode.unfocus();
+                      AppKeyboardController.instance.hide();
+                    }
+                  });
+                },
+                icon: Icon(
+                  _isSearchOpen ? LucideIcons.searchX : LucideIcons.search,
+                  size: 21,
+                  color: _isSearchOpen || _query.isNotEmpty
+                      ? (isDark ? AppColors.accentLight : AppColors.accent)
+                      : theme.colorScheme.onSurface,
+                ),
+              ),
+              if (addresses.isNotEmpty || hasActiveFilter)
+                IconButton(
+                  tooltip: 'Filter',
+                  visualDensity: VisualDensity.compact,
+                  onPressed: () => _showFilterModal(addresses, counts, provider),
+                  icon: Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      Icon(
+                        LucideIcons.slidersHorizontal,
+                        size: 21,
+                        color: hasActiveFilter
+                            ? (isDark ? AppColors.accentLight : AppColors.accent)
+                            : theme.colorScheme.onSurface,
                       ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      if (hasActiveFilter)
+                        Positioned(
+                          right: -2,
+                          top: -2,
+                          child: Container(
+                            width: 7,
+                            height: 7,
+                            decoration: const BoxDecoration(
+                              color: AppColors.accent,
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+
+          // Expandable Search Field
+          AnimatedSize(
+            duration: const Duration(milliseconds: 200),
+            curve: Curves.easeOutCubic,
+            child: _isSearchOpen
+                ? Padding(
+                    padding: const EdgeInsets.only(top: 6, bottom: 10),
+                    child: GlassCard(
+                      borderRadius: 14,
+                      blur: 14,
+                      padding: EdgeInsets.zero,
+                      child: TextField(
+                        controller: _searchCtrl,
+                        focusNode: _searchFocusNode,
+                        autofocus: AppKeyboardController.instance.useNativeKeyboard,
+                        keyboardType: AppKeyboardController.instance.useNativeKeyboard
+                            ? TextInputType.text
+                            : TextInputType.none,
+                        showCursor: true,
+                        style: TextStyle(fontSize: 14, color: theme.colorScheme.onSurface),
+                        onTap: () {
+                          if (!AppKeyboardController.instance.useNativeKeyboard) {
+                            AppKeyboardController.instance.attach(
+                              controller: _searchCtrl,
+                              focusNode: _searchFocusNode,
+                              type: AppKeyboardType.text,
+                              action: AppKeyboardAction.search,
+                              label: 'Search Borrowers',
+                              onChanged: (v) => setState(() => _query = v),
+                            );
+                          }
+                        },
+                        onChanged: (v) => setState(() => _query = v),
+                        decoration: InputDecoration(
+                          hintText: 'Search name, code, address...',
+                          prefixIcon: const Icon(LucideIcons.search, size: 18),
+                          filled: false,
+                          border: InputBorder.none,
+                          enabledBorder: InputBorder.none,
+                          focusedBorder: InputBorder.none,
+                          contentPadding: const EdgeInsets.symmetric(vertical: 12),
+                          suffixIcon: Row(
+                            mainAxisSize: MainAxisSize.min,
                             children: [
-                              Text(
-                                "Today's Collection",
-                                style: TextStyle(
-                                  color: Colors.white.withValues(alpha: 0.88),
-                                  fontWeight: FontWeight.w600,
-                                  fontSize: 14,
-                                  letterSpacing: 0.2,
+                              if (_query.isNotEmpty)
+                                IconButton(
+                                  tooltip: 'Clear',
+                                  icon: const Icon(LucideIcons.x, size: 16),
+                                  onPressed: () {
+                                    _searchCtrl.clear();
+                                    setState(() => _query = '');
+                                  },
                                 ),
-                              ),
-                              Container(
-                                padding: const EdgeInsets.all(6),
-                                decoration: BoxDecoration(
-                                  color: Colors.white.withValues(alpha: 0.15),
-                                  shape: BoxShape.circle,
-                                ),
-                                child: const Icon(
-                                  LucideIcons.calendarCheck,
-                                  size: 16,
-                                  color: Colors.white,
-                                ),
+                              IconButton(
+                                tooltip: 'Close search',
+                                icon: const Icon(LucideIcons.chevronUp, size: 18),
+                                onPressed: () {
+                                  _searchCtrl.clear();
+                                  _searchFocusNode.unfocus();
+                                  AppKeyboardController.instance.hide();
+                                  setState(() {
+                                    _query = '';
+                                    _isSearchOpen = false;
+                                  });
+                                },
                               ),
                             ],
                           ),
-                          const SizedBox(height: 6),
-                          Text(
-                            fmtINR(today),
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 34,
-                              fontWeight: FontWeight.bold,
-                              letterSpacing: -0.5,
-                            ),
-                          ),
-                        ],
+                        ),
                       ),
                     ),
-                  ],
-                ),
+                  )
+                : const SizedBox.shrink(),
+          ),
+
+          const SizedBox(height: 12),
+
+          // Larger Floating Frosted-Emerald Collection Tile
+          GlassCard(
+            borderRadius: 28,
+            blur: 18,
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 26),
+            gradient: AppColors.primaryGradient,
+            border: Border.all(
+              color: Colors.white.withValues(alpha: isDark ? 0.16 : 0.28),
+              width: 1.0,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: AppColors.accent.withValues(alpha: isDark ? 0.30 : 0.22),
+                blurRadius: 18,
+                offset: const Offset(0, 6),
               ),
             ],
-          ),
-          const SizedBox(height: 16),
-          _buildActionButtons(context),
-        ],
-      ),
-    ),
-  ],
-        ),
-      ),
-      ), // BackdropFilter
-    );
-  }
-
-  Widget _buildActionButtons(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    return ValueListenableBuilder<bool>(
-      valueListenable: BackupFreshnessService.isReadOnlyMode,
-      builder: (context, isReadOnly, _) {
-        return Row(
-          children: [
-            // Quick Add Button (Primary Accent)
-            Expanded(
-              child: Container(
-                height: 46,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(24),
-                  boxShadow: isReadOnly
-                      ? null
-                      : [
-                          BoxShadow(
-                            color: AppColors.accent.withValues(alpha: 0.25),
-                            blurRadius: 8,
-                            offset: const Offset(0, 3),
-                          ),
-                        ],
-                ),
-                child: Material(
-                  color: isReadOnly
-                      ? (isDark ? Colors.white12 : Colors.grey.shade300)
-                      : AppColors.accent,
-                  borderRadius: BorderRadius.circular(14),
-                  child: InkWell(
-                    onTap: isReadOnly
-                        ? null
-                        : () {
-                            HapticFeedback.lightImpact();
-                            showDialog(
-                              context: context,
-                              builder: (context) => const QuickAddDialog(),
-                            );
-                          },
-                    borderRadius: BorderRadius.circular(14),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          LucideIcons.zap,
-                          size: 16,
-                          color: isReadOnly
-                              ? (isDark ? Colors.white38 : Colors.grey)
-                              : Colors.white,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        "Today's Collection",
+                        style: AppTypography.label(
+                          color: Colors.white.withValues(alpha: 0.90),
+                          fontSize: 14,
+                          fontWeight: FontWeight.w500,
                         ),
-                        const SizedBox(width: 8),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        fmtINR(today),
+                        style: AppTypography.amountHero(
+                          color: Colors.white,
+                          fontSize: 32,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SyncStatusIndicator(compact: true),
+              ],
+            ),
+          ),
+
+          // Active Filter Chips (when applied)
+          if (hasActiveFilter) ...[
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                if (_selectedAddress != null && _selectedAddress!.isNotEmpty)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: AppColors.accent.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: borderColor, width: 0.7),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(LucideIcons.mapPin, size: 12, color: AppColors.accent),
+                        const SizedBox(width: 5),
                         Text(
-                          "Quick Add",
-                          style: TextStyle(
-                            color: isReadOnly
-                                ? (isDark ? Colors.white38 : Colors.grey)
-                                : Colors.white,
-                            fontWeight: FontWeight.w700,
-                            fontSize: 14,
-                            letterSpacing: 0.1,
+                          _selectedAddress!,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.accent,
                           ),
+                        ),
+                        const SizedBox(width: 6),
+                        GestureDetector(
+                          onTap: () => setState(() => _selectedAddress = null),
+                          child: const Icon(LucideIcons.x, size: 13, color: AppColors.accent),
                         ),
                       ],
                     ),
                   ),
-                ),
-              ),
-            ),
-            const SizedBox(width: 12),
-            // Add Borrower Button (Glass Variant)
-            Expanded(
-              child: GlassCard(
-                borderRadius: 24,
-                blur: 15,
-                color: isReadOnly
-                    ? (isDark ? Colors.white.withValues(alpha: 0.05) : Colors.grey.shade200.withValues(alpha: 0.5))
-                    : (isDark ? Colors.white.withValues(alpha: 0.1) : Colors.white.withValues(alpha: 0.45)),
-                border: Border.all(
-                  color: isReadOnly
-                      ? (isDark ? Colors.white12 : Colors.grey.shade300)
-                      : (isDark ? Colors.white.withValues(alpha: 0.15) : AppColors.accent.withValues(alpha: 0.25)),
-                  width: 1.2,
-                ),
-                child: Material(
-                  color: Colors.transparent,
-                  borderRadius: BorderRadius.circular(24),
-                  child: InkWell(
-                    onTap: isReadOnly
-                        ? null
-                        : () {
-                            HapticFeedback.lightImpact();
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => const AddBorrowerScreen(),
-                              ),
-                            );
-                          },
-                    borderRadius: BorderRadius.circular(24),
-                    child: SizedBox(
-                      height: 46,
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(
-                            LucideIcons.userPlus,
-                            size: 16,
-                            color: isReadOnly
-                                ? (isDark ? Colors.white38 : Colors.grey)
-                                : (isDark ? Colors.white : AppColors.accent),
+                if (_filter10PlusDays)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: AppColors.accent.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: borderColor, width: 0.7),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Text(
+                          '10+ days no pay',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.accent,
                           ),
-                          const SizedBox(width: 8),
-                          Text(
-                            "Add Borrower",
-                            style: TextStyle(
-                              color: isReadOnly
-                                  ? (isDark ? Colors.white38 : Colors.grey)
-                                  : (isDark ? Colors.white : AppColors.accent),
-                              fontWeight: FontWeight.w700,
-                              fontSize: 14,
-                              letterSpacing: 0.1,
-                            ),
-                          ),
-                        ],
-                      ),
+                        ),
+                        const SizedBox(width: 6),
+                        GestureDetector(
+                          onTap: () => setState(() => _filter10PlusDays = false),
+                          child: const Icon(LucideIcons.x, size: 13, color: AppColors.accent),
+                        ),
+                      ],
                     ),
                   ),
-                ),
-              ),
-            ),
-          ],
-        );
-      },
-    );
-  }
-
-  Widget _buildSearch(List<String> addresses, Map<String, int> counts, LoanProvider provider) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: GlassCard(
-                borderRadius: 16,
-                padding: EdgeInsets.zero,
-                color: Theme.of(context).brightness == Brightness.dark 
-                    ? Colors.white.withValues(alpha: 0.05) 
-                    : Colors.white.withValues(alpha: 0.45),
-                border: Border.all(
-                  color: Theme.of(context).brightness == Brightness.dark 
-                      ? Colors.white.withValues(alpha: 0.1) 
-                      : AppColors.accent.withValues(alpha: 0.25),
-                  width: 1,
-                ),
-                child: TextField(
-                  controller: _searchCtrl,
-                  focusNode: _searchFocusNode,
-                  keyboardType: AppKeyboardController.instance.useNativeKeyboard
-                      ? TextInputType.text
-                      : TextInputType.none,
-                  showCursor: true,
-                  onTap: () {
-                    if (!AppKeyboardController.instance.useNativeKeyboard) {
-                      AppKeyboardController.instance.attach(
-                        controller: _searchCtrl,
-                        focusNode: _searchFocusNode,
-                        type: AppKeyboardType.text,
-                        action: AppKeyboardAction.search,
-                        label: 'Search Borrowers',
-                        onChanged: (v) => setState(() => _query = v),
-                      );
-                    }
-                  },
-                  onChanged: (v) => setState(() => _query = v),
-                  decoration: InputDecoration(
-                    hintText: "Search name, ID, address...",
-                    prefixIcon: const Icon(LucideIcons.search, size: 20),
-                    filled: false, // Ensure no solid background inside
-                    border: InputBorder.none, // Hide default border
-                    enabledBorder: InputBorder.none,
-                    focusedBorder: InputBorder.none,
-                    contentPadding: const EdgeInsets.symmetric(vertical: 14),
-                    suffixIcon: _query.isNotEmpty
-                        ? IconButton(
-                            icon: const Icon(LucideIcons.x, size: 16),
-                            onPressed: () {
-                              _searchCtrl.clear();
-                              setState(() => _query = '');
-                            },
-                          )
-                        : null,
-                  ),
-                ),
-              ),
-            ),
-            if (addresses.isNotEmpty) ...[
-              const SizedBox(width: 8),
-              _buildFilterButton(addresses, counts, provider),
-            ],
-          ],
-        ),
-        if (_selectedAddress != null) ...[
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: AppColors.accent.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(
-                    color: AppColors.accent.withValues(alpha: 0.25),
-                    width: 1,
-                  ),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(LucideIcons.mapPin, size: 12, color: AppColors.accent),
-                    const SizedBox(width: 5),
-                    Text(
-                      _selectedAddress!,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.accent,
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    GestureDetector(
-                      onTap: () => setState(() => _selectedAddress = null),
-                      child: const Icon(LucideIcons.x, size: 13, color: AppColors.accent),
-                    ),
-                  ],
-                ),
-              ),
-              const Spacer(),
-              GestureDetector(
-                onTap: () => setState(() => _selectedAddress = null),
-                child: Text(
-                  "Clear filter",
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.8),
-                    decoration: TextDecoration.underline,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ],
-    );
-  }
-
-
-  Widget _buildFilterButton(List<String> addresses, Map<String, int> counts, LoanProvider provider) {
-    final hasActiveFilter = (_selectedAddress != null && _selectedAddress!.isNotEmpty) || _filter10PlusDays;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    return GlassCard(
-      borderRadius: 16,
-      color: hasActiveFilter
-          ? AppColors.accent.withValues(alpha: 0.85)
-          : (isDark ? Colors.white.withValues(alpha: 0.05) : Colors.white.withValues(alpha: 0.45)),
-      border: Border.all(
-        color: hasActiveFilter
-            ? AppColors.accent
-            : (isDark ? Colors.white.withValues(alpha: 0.1) : AppColors.accent.withValues(alpha: 0.25)),
-        width: 1,
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: () => _showFilterModal(addresses, counts, provider),
-          borderRadius: BorderRadius.circular(16),
-          child: Container(
-            height: 50,
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                LucideIcons.slidersHorizontal,
-                size: 18,
-                color: hasActiveFilter
-                    ? Colors.white
-                    : (isDark ? Colors.white : AppColors.accent),
-              ),
-              if (hasActiveFilter) ...[
-                const SizedBox(width: 6),
-                Container(
-                  width: 7,
-                  height: 7,
-                  decoration: const BoxDecoration(
-                    color: Colors.white,
-                    shape: BoxShape.circle,
-                  ),
-                ),
               ],
-            ],
-          ),
-        ),
+            ),
+          ],
+        ],
       ),
-    ));
+    );
   }
 
   void _showFilterModal(List<String> addresses, Map<String, int> counts, LoanProvider provider) {
@@ -1095,139 +874,42 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _buildTabs(int collect, int paid, int completed, int dummy) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    return GlassCard(
-      margin: const EdgeInsets.symmetric(horizontal: 4),
-      padding: const EdgeInsets.all(6),
-      borderRadius: 28, // Rounder for water drop feel
-      blur: 25,
-      color: isDark ? Colors.black.withValues(alpha: 0.25) : Colors.white.withValues(alpha: 0.35),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final tabWidth = constraints.maxWidth / 4;
-          return Stack(
-            children: [
-              // Sliding Water Drop Pill
-              AnimatedPositioned(
-                duration: const Duration(milliseconds: 350),
-                curve: Curves.easeOutBack, // Smoother liquid settling
-                left: _tab * tabWidth,
-                top: 0,
-                bottom: 0,
-                width: tabWidth,
-                child: Padding(
-                  padding: const EdgeInsets.all(4.0),
-                  child: RepaintBoundary(
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(22),
-                      child: Container(
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(22),
-                          gradient: LinearGradient(
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                            colors: [
-                              Colors.white.withValues(alpha: isDark ? 0.2 : 0.6),
-                              Colors.white.withValues(alpha: isDark ? 0.05 : 0.15),
-                            ],
-                          ),
-                          boxShadow: [
-                            // Inner top highlight for 3D liquid look
-                            BoxShadow(
-                              color: Colors.white.withValues(alpha: isDark ? 0.15 : 0.9),
-                              blurRadius: 10,
-                              spreadRadius: -5,
-                              offset: const Offset(0, -5),
-                            ),
-                            // Soft shadow
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.08),
-                              blurRadius: 8,
-                              offset: const Offset(0, 4),
-                            ),
-                          ],
-                          border: Border.all(
-                            color: Colors.white.withValues(alpha: isDark ? 0.3 : 0.9),
-                            width: 1.2,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              Row(
-                children: [
-                  _tabItem(0, "Collect", collect.toString(), AppColors.accent, tabWidth),
-                  _tabItem(1, "Paid", paid.toString(), AppColors.accent, tabWidth),
-                  _tabItem(2, "Closed", completed.toString(), AppColors.accent, tabWidth),
-                  _tabItem(3, "Inactive", dummy.toString(), Colors.grey, tabWidth),
-                ],
-              ),
-            ],
-          );
-        },
-      ),
-    );
-  }
-
-  Widget _tabItem(int index, String label, String topText, Color color, double width) {
-    final isSelected = _tab == index;
-    final theme = Theme.of(context);
-
-    return GestureDetector(
-      onTap: () {
-        HapticFeedback.lightImpact();
-        setState(() => _tab = index);
-      },
-      behavior: HitTestBehavior.opaque,
-      child: SizedBox(
-        width: width,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  topText,
-                  style: TextStyle(
-                    color: isSelected ? color : theme.colorScheme.onSurfaceVariant,
-                    fontWeight: isSelected ? FontWeight.w800 : FontWeight.bold,
-                    fontSize: 16,
-                    shadows: isSelected ? [
-                      Shadow(
-                        color: color.withValues(alpha: 0.3),
-                        blurRadius: 8,
-                        offset: const Offset(0, 2),
-                      )
-                    ] : null,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                label,
-                style: TextStyle(
-                  color: isSelected
-                      ? theme.colorScheme.onSurface
-                      : theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.65),
-                  fontSize: 11,
-                  fontWeight: isSelected ? FontWeight.w800 : FontWeight.normal,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
+    return SlidingGlassPillBar(
+      margin: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+      height: 68,
+      borderRadius: 34,
+      blur: 20,
+      trackPadding: const EdgeInsets.all(5),
+      trackColor: isDark
+          ? const Color(0xFF2C2C2E).withValues(alpha: 0.92)
+          : const Color(0xFFE9ECEF),
+      trackBorderColor: isDark
+          ? Colors.white.withValues(alpha: 0.10)
+          : Colors.black.withValues(alpha: 0.06),
+      pillColor: isDark ? AppColors.accent.withValues(alpha: 0.85) : Colors.white,
+      pillBorderColor: isDark
+          ? Colors.white.withValues(alpha: 0.22)
+          : Colors.black.withValues(alpha: 0.06),
+      activeColor: isDark ? Colors.white : AppColors.accent,
+      inactiveColor: isDark ? Colors.white70 : const Color(0xFF525E59),
+      badgeFontSize: 17,
+      labelFontSize: 13,
+      selectedIndex: _tab,
+      onChanged: (index) => setState(() => _tab = index),
+      items: [
+        SlidingGlassPillItem(label: 'Collect', badgeText: '$collect'),
+        SlidingGlassPillItem(label: 'Paid', badgeText: '$paid'),
+        SlidingGlassPillItem(label: 'Closed', badgeText: '$completed'),
+        SlidingGlassPillItem(label: 'Inactive', badgeText: '$dummy'),
+      ],
     );
   }
 
   Widget _buildDismissibleCard(BuildContext context, dynamic b, LoanProvider provider) {
     final isPaid = provider.paidTodayIds.contains(b.id);
-    
+
     return Container(
-      margin: const EdgeInsets.only(bottom: 14),
+      margin: const EdgeInsets.only(bottom: 8),
       child: Dismissible(
         key: Key('borrower_${b.id}'),
         direction: DismissDirection.startToEnd,
@@ -1245,30 +927,30 @@ class _HomeScreenState extends State<HomeScreen> {
           }
           return await _handleQuickPay(context, b);
         },
-        background: GlassCard(
-          borderRadius: 20,
-          color: isPaid ? AppColors.accent.withValues(alpha: 0.85) : AppColors.accent,
-          child: Container(
-            alignment: Alignment.centerLeft,
-            padding: const EdgeInsets.only(left: 24),
-            child: Row(
-              children: [
-                Icon(
-                  isPaid ? LucideIcons.check : LucideIcons.checkCircle, 
-                  color: Colors.white, 
-                  size: 24
+        background: Container(
+          decoration: BoxDecoration(
+            color: AppColors.accent,
+            borderRadius: BorderRadius.circular(20),
+          ),
+          alignment: Alignment.centerLeft,
+          padding: const EdgeInsets.only(left: 20),
+          child: Row(
+            children: [
+              Icon(
+                isPaid ? LucideIcons.check : LucideIcons.checkCircle,
+                color: Colors.white,
+                size: 20,
+              ),
+              const SizedBox(width: 10),
+              Text(
+                isPaid ? "Done ✓" : "Quick Pay",
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 14,
                 ),
-                const SizedBox(width: 12),
-                Text(
-                  isPaid ? "Done ✓" : "Quick Pay",
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 16,
-                  ),
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
         child: _borrowerCard(b, provider),
@@ -1282,23 +964,77 @@ class _HomeScreenState extends State<HomeScreen> {
     final isPaid = provider.paidTodayIds.contains(b.id);
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    
-    // Loan progress calculation
+    final secondaryColor = isDark ? AppColors.textSecondaryDark : AppColors.textSecondary;
+    final amberColor = isDark ? const Color(0xFFE5A93C) : const Color(0xFFB7791F);
+
+    // Existing conditions preserved
     final paidCount = provider.paidLoanCountsToday[b.id] ?? 0;
     final totalCount = provider.todayLoanCounts[b.id] ?? b.loanCount;
     final hasMultipleLoans = totalCount > 1;
+    final isOverdue = b.overdueStatus == 'OVERDUE';
+    final isNoPay10Plus = !isPaid && due && (b.daysSinceLastPayment ?? 0) >= 10;
 
-    final avatarColor = due ? AppColors.error : AppColors.accent;
+    // Line 2: address only (phone removed from list to give space for name)
+    final addrText = (b.address as String?)?.trim() ?? '';
+
+    // Build Line 3: overdue & no-pay or lifecycle status (only when relevant)
+    final statusWidgets = <Widget>[];
+    if (b.isDummy) {
+      statusWidgets.add(Text(
+        'Inactive',
+        style: AppTypography.status(color: secondaryColor),
+      ));
+    } else if (b.isClosed || balance <= 0) {
+      statusWidgets.add(Text(
+        'Closed',
+        style: AppTypography.status(
+          color: isDark ? AppColors.accentLight : AppColors.accent,
+        ),
+      ));
+    } else {
+      if (isOverdue) {
+        statusWidgets.add(Text(
+          '${b.loanAgeDays}d due',
+          style: AppTypography.status(color: AppColors.error),
+        ));
+      }
+      if (isNoPay10Plus) {
+        if (statusWidgets.isNotEmpty) {
+          statusWidgets.add(Text(
+            '  ·  ',
+            style: AppTypography.status(color: secondaryColor),
+          ));
+        }
+        statusWidgets.add(Text(
+          '${b.daysSinceLastPayment}d no pay',
+          style: AppTypography.status(color: amberColor),
+        ));
+      }
+      if (isPaid && statusWidgets.isEmpty) {
+        statusWidgets.add(Text(
+          'Collected',
+          style: AppTypography.status(
+            color: isDark ? AppColors.accentLight : AppColors.accent,
+          ),
+        ));
+      }
+    }
+
+    final codeColor = due
+        ? AppColors.error
+        : (isDark ? AppColors.accentLight : AppColors.accent);
 
     return GlassCard(
-      padding: EdgeInsets.zero,
+      enableBlur: false,
+      borderRadius: 20,
       color: isDark ? Colors.white.withValues(alpha: 0.05) : Colors.white.withValues(alpha: 0.4),
       border: Border.all(
         color: isDark ? Colors.white.withValues(alpha: 0.1) : AppColors.accent.withValues(alpha: 0.2),
         width: 1,
       ),
-      borderRadius: 20,
+      padding: EdgeInsets.zero,
       child: InkWell(
+        borderRadius: BorderRadius.circular(20),
         onTap: () async {
           await Navigator.push(
             context,
@@ -1306,202 +1042,108 @@ class _HomeScreenState extends State<HomeScreen> {
               builder: (_) => BorrowerLoansScreen(borrower: b),
             ),
           );
-          // Refresh counts when returning
           if (mounted) provider.loadBorrowers();
         },
-        borderRadius: BorderRadius.circular(20),
         child: Padding(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
           child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              Hero(
-                tag: 'borrower_code_${b.id}',
-                child: Container(
-                  width: 50,
-                  height: 50,
-                  decoration: BoxDecoration(
-                    color: avatarColor.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(
-                      color: avatarColor.withValues(alpha: 0.25),
-                      width: 1,
-                    ),
-                  ),
-                  child: Center(
-                    child: Material(
-                      color: Colors.transparent,
-                      child: Text(
-                        b.displayBorrowerCode,
-                        style: TextStyle(
-                          color: avatarColor,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 13,
-                          letterSpacing: 0.5,
-                        ),
-                      ),
-                    ),
+              // Circular borrower code badge
+              Container(
+                width: 48,
+                height: 48,
+                padding: const EdgeInsets.all(5),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: codeColor.withValues(alpha: 0.12),
+                  border: Border.all(
+                    color: codeColor.withValues(alpha: 0.28),
+                    width: 1.0,
                   ),
                 ),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Flexible(
-                          child: Hero(
-                            tag: 'borrower_name_${b.id}',
-                            child: Material(
-                              color: Colors.transparent,
-                              child: Text(
-                                b.name,
-                                style: TextStyle(
-                                  color: theme.colorScheme.onSurface,
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 16,
-                                  letterSpacing: -0.2,
-                                ),
-                                overflow: TextOverflow.ellipsis,
-                                maxLines: 1,
-                              ),
-                            ),
-                          ),
-                        ),
-                        if (b.overdueStatus == 'OVERDUE') ...[
-                          const SizedBox(width: 8),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                            decoration: BoxDecoration(
-                              color: AppColors.error.withValues(alpha: 0.12),
-                              borderRadius: BorderRadius.circular(8),
-                              border: Border.all(
-                                color: AppColors.error.withValues(alpha: 0.35),
-                                width: 0.8,
-                              ),
-                            ),
-                            child: Text(
-                              "🔴 ${b.loanAgeDays} Days Due",
-                              style: const TextStyle(
-                                color: AppColors.error,
-                                fontSize: 10,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ),
-                        ],
-                        if (hasMultipleLoans) ...[
-                          const SizedBox(width: 8),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2.5),
-                            decoration: BoxDecoration(
-                              color: AppColors.secondary.withValues(alpha: 0.2),
-                              borderRadius: BorderRadius.circular(7),
-                              border: Border.all(
-                                color: AppColors.secondary.withValues(alpha: 0.3),
-                                width: 0.8,
-                              ),
-                            ),
-                            child: Text(
-                              "$paidCount/$totalCount",
-                              style: TextStyle(
-                                color: theme.colorScheme.onSurfaceVariant,
-                                fontSize: 10,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                    const SizedBox(height: 4),
-                    Row(
-                      children: [
-                        Text(
-                          b.phone,
-                          style: TextStyle(color: theme.colorScheme.onSurfaceVariant, fontSize: 12),
-                        ),
-                        if (b.address != null && b.address!.trim().isNotEmpty) ...[
-                          Text(
-                            " • ",
-                            style: TextStyle(color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.5), fontSize: 12),
-                          ),
-                          Icon(LucideIcons.mapPin, size: 10.5, color: AppColors.accent.withValues(alpha: 0.8)),
-                          const SizedBox(width: 3),
-                          Flexible(
-                            child: Text(
-                              b.address!.trim(),
-                              style: TextStyle(
-                                color: _selectedAddress != null && _selectedAddress!.toLowerCase() == b.address!.trim().toLowerCase()
-                                    ? AppColors.accent
-                                    : theme.colorScheme.onSurfaceVariant,
-                                fontSize: 12,
-                                fontWeight: _selectedAddress != null && _selectedAddress!.toLowerCase() == b.address!.trim().toLowerCase()
-                                    ? FontWeight.bold
-                                    : FontWeight.normal,
-                              ),
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 12),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text(
-                    fmtINR(balance),
-                    style: TextStyle(
-                      color: due ? AppColors.error : AppColors.accent,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 16,
-                      letterSpacing: -0.3,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: b.isDummy
-                          ? Colors.grey.withValues(alpha: 0.15)
-                          : (b.isClosed || balance <= 0
-                              ? Colors.purple.withValues(alpha: 0.12)
-                              : (isPaid
-                                  ? AppColors.accent.withValues(alpha: 0.1)
-                                  : (!isPaid && due && (b.daysSinceLastPayment ?? 0) >= 10
-                                      ? Colors.orange.withValues(alpha: 0.1)
-                                      : Colors.transparent))),
-                      borderRadius: BorderRadius.circular(6),
-                    ),
+                child: Center(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
                     child: Text(
-                      b.isDummy
-                          ? "Inactive"
-                          : (b.isClosed || balance <= 0
-                              ? "Closed"
-                              : (isPaid
-                                  ? "Collected"
-                                  : (due && (b.daysSinceLastPayment ?? 0) >= 10 ? "${b.daysSinceLastPayment}d No Pay" : "Pending"))),
-                      style: TextStyle(
-                        color: b.isDummy
-                            ? Colors.grey
-                            : (b.isClosed || balance <= 0
-                                ? Colors.purple
-                                : (isPaid
-                                    ? AppColors.accent
-                                    : (!isPaid && due && (b.daysSinceLastPayment ?? 0) >= 10
-                                        ? Colors.orange
-                                        : theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.6)))),
-                        fontSize: 10,
+                      b.displayBorrowerCode,
+                      style: AppTypography.amountList(
+                        color: codeColor,
+                        fontSize: 14,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
                   ),
-                ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    // Line 1: larger full name + right-aligned amount
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            b.name,
+                            style: AppTypography.borrowerName(
+                              color: theme.colorScheme.onSurface,
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600,
+                            ),
+                            overflow: TextOverflow.ellipsis,
+                            maxLines: 1,
+                          ),
+                        ),
+                        if (hasMultipleLoans) ...[
+                          const SizedBox(width: 6),
+                          Text(
+                            '$paidCount/$totalCount',
+                            style: AppTypography.status(
+                              color: secondaryColor,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w500,
+                            ).copyWith(fontFeatures: AppTypography.tabularFeatures),
+                          ),
+                        ],
+                        const SizedBox(width: 10),
+                        Text(
+                          fmtINR(balance),
+                          style: AppTypography.amountList(
+                            color: due
+                                ? AppColors.error
+                                : (isDark ? AppColors.accentLight : AppColors.accent),
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
+
+                    // Line 2: address only
+                    if (addrText.isNotEmpty) ...[
+                      const SizedBox(height: 3),
+                      Text(
+                        addrText,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.secondary(
+                          color: secondaryColor,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w400,
+                        ),
+                      ),
+                    ],
+
+                    // Line 3: overdue & no-payment status (only when relevant)
+                    if (statusWidgets.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Row(children: statusWidgets),
+                    ],
+                  ],
+                ),
               ),
             ],
           ),

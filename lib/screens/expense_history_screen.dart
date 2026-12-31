@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../providers/loan_provider.dart';
+import '../utils/app_typography.dart';
 import '../utils/fmt.dart';
 
 class ExpenseHistoryScreen extends StatefulWidget {
@@ -76,10 +77,10 @@ class _ExpenseHistoryScreenState extends State<ExpenseHistoryScreen> {
                       fit: BoxFit.scaleDown,
                       child: Text(
                         fmtINR(totalExpenses),
-                        style: const TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                          color: Color(0xFFEF5350),
+                        style: AppTypography.amountCard(
+                          color: const Color(0xFFEF5350),
+                          fontSize: 20,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                     ),
@@ -183,10 +184,10 @@ class _ExpenseHistoryScreenState extends State<ExpenseHistoryScreen> {
                             children: [
                               Text(
                                 '₹${expense.amount.toStringAsFixed(0)}',
-                                style: const TextStyle(
+                                style: AppTypography.amountList(
+                                  color: const Color(0xFFEF5350),
                                   fontSize: 14,
-                                  fontWeight: FontWeight.bold,
-                                  color: Color(0xFFEF5350),
+                                  fontWeight: FontWeight.w600,
                                 ),
                               ),
                               const SizedBox(height: 6),

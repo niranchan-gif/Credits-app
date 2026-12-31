@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../providers/loan_provider.dart';
 import '../database/db_helper.dart';
 import '../utils/app_colors.dart';
+import '../utils/app_typography.dart';
 import '../utils/fmt.dart';
 import '../utils/date_parser.dart';
 import '../widgets/premium_card.dart';
@@ -747,13 +748,17 @@ class _DateRangeReportScreenState extends State<DateRangeReportScreen> with Sing
                     fit: BoxFit.scaleDown,
                     child: Text(
                       value,
-                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                      style: AppTypography.amountList(
+                        color: Theme.of(context).colorScheme.onSurface,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
                   Text(
                     label,
-                    style: TextStyle(
-                      fontSize: 10,
+                    style: AppTypography.secondary(
+                      fontSize: 12,
                       color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
                     maxLines: 1,
@@ -860,7 +865,11 @@ class _DateRangeReportScreenState extends State<DateRangeReportScreen> with Sing
                           Expanded(
                             child: Text(
                               borrowerName,
-                              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                              style: AppTypography.borrowerName(
+                                color: Theme.of(context).colorScheme.onSurface,
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                              ),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -870,17 +879,20 @@ class _DateRangeReportScreenState extends State<DateRangeReportScreen> with Sing
                       const SizedBox(height: 2),
                       Text(
                         formattedDate,
-                        style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.7)),
+                        style: AppTypography.secondary(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
+                          fontSize: 11.5,
+                        ),
                       ),
                     ],
                   ),
                 ),
                 Text(
                   "$sign${fmtINR(amount)}",
-                  style: TextStyle(
+                  style: AppTypography.amountList(
                     color: color,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 13,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -1031,19 +1043,30 @@ class _DateRangeReportScreenState extends State<DateRangeReportScreen> with Sing
                           ),
                           child: Text(
                             code,
-                            style: const TextStyle(color: AppColors.accent, fontWeight: FontWeight.bold, fontSize: 11),
+                            style: AppTypography.status(
+                              color: AppColors.accent,
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                            ).copyWith(fontFeatures: AppTypography.tabularFeatures),
                           ),
                         ),
                         const SizedBox(width: 8),
                         Text(
                           name,
-                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                          style: AppTypography.borrowerName(
+                            color: Theme.of(context).colorScheme.onSurface,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ],
                     ),
                     Text(
                       dateCleared != null ? df.format(dateCleared) : endStr,
-                      style: TextStyle(fontSize: 10, color: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.7)),
+                      style: AppTypography.secondary(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
+                        fontSize: 11,
+                      ),
                     ),
                   ],
                 ),
@@ -1053,15 +1076,25 @@ class _DateRangeReportScreenState extends State<DateRangeReportScreen> with Sing
                   children: [
                     Text(
                       "Principal: ${fmtINR(principal)}",
-                      style: const TextStyle(fontSize: 11, color: Colors.grey),
+                      style: AppTypography.secondary(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        fontSize: 11.5,
+                      ).copyWith(fontFeatures: AppTypography.tabularFeatures),
                     ),
                     Text(
                       "Interest: ${fmtINR(interest)}",
-                      style: const TextStyle(fontSize: 11, color: Colors.grey),
+                      style: AppTypography.secondary(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        fontSize: 11.5,
+                      ).copyWith(fontFeatures: AppTypography.tabularFeatures),
                     ),
                     Text(
                       "Total: ${fmtINR(principal + interest)}",
-                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.onSurface),
+                      style: AppTypography.amountList(
+                        color: Theme.of(context).colorScheme.onSurface,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ],
                 ),

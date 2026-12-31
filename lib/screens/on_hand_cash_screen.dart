@@ -6,6 +6,7 @@ import 'package:lucide_icons/lucide_icons.dart';
 import '../providers/loan_provider.dart';
 import '../utils/fmt.dart';
 import '../utils/app_colors.dart';
+import '../utils/app_typography.dart';
 import '../widgets/premium_card.dart';
 import '../services/google_drive_service.dart';
 import 'add_expense_dialog.dart';
@@ -307,10 +308,10 @@ class _ExpenseTab extends StatelessWidget {
                               ),
                               Text(
                                 fmtINR(e.amount),
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 15,
+                                style: AppTypography.amountList(
                                   color: AppColors.error,
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w600,
                                 ),
                               ),
                             ],
@@ -594,10 +595,10 @@ class _ExpenseHistoryTabState extends State<_ExpenseHistoryTab> {
                                 children: [
                                   Text(
                                     fmtINR(e.amount),
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 16,
+                                    style: AppTypography.amountList(
                                       color: AppColors.error,
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w600,
                                     ),
                                   ),
                                   const SizedBox(height: 4),
@@ -1191,10 +1192,10 @@ class _ServiceCostHistoryTabState extends State<_ServiceCostHistoryTab> {
                                 children: [
                                   Text(
                                     fmtINR(sc.amount),
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 16,
+                                    style: AppTypography.amountList(
                                       color: AppColors.error,
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w600,
                                     ),
                                   ),
                                   const SizedBox(height: 4),
@@ -1274,18 +1275,18 @@ class _SummaryCard extends StatelessWidget {
               fit: BoxFit.scaleDown,
               child: Text(
                 value,
-                style: TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 18,
+                style: AppTypography.amountCard(
                   color: Theme.of(context).colorScheme.onSurface,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
             ),
             Text(
               label,
-              style: TextStyle(
-                fontSize: 11,
+              style: AppTypography.secondary(
                 color: Theme.of(context).colorScheme.onSurfaceVariant,
+                fontSize: 12,
               ),
             ),
           ],

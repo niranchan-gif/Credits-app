@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 
 import '../database/db_helper.dart';
 import '../utils/app_colors.dart';
+import '../utils/app_typography.dart';
 import '../utils/fmt.dart';
 import '../widgets/premium_card.dart';
 import '../widgets/app_keyboard/app_keyboard.dart';
@@ -216,9 +217,10 @@ class _CompletedLoansScreenState extends State<CompletedLoansScreen> {
                                               Expanded(
                                                 child: Text(
                                                   borrowerName,
-                                                  style: const TextStyle(
-                                                    fontWeight: FontWeight.bold,
-                                                    fontSize: 15,
+                                                  style: AppTypography.borrowerName(
+                                                    color: Theme.of(context).colorScheme.onSurface,
+                                                    fontSize: 15.5,
+                                                    fontWeight: FontWeight.w600,
                                                   ),
                                                   maxLines: 1,
                                                   overflow: TextOverflow.ellipsis,
@@ -230,10 +232,10 @@ class _CompletedLoansScreenState extends State<CompletedLoansScreen> {
                                         const SizedBox(width: 8),
                                         Text(
                                           fmtINR(totalLoan),
-                                          style: TextStyle(
+                                          style: AppTypography.amountList(
                                             color: Theme.of(context).colorScheme.onSurface,
-                                            fontWeight: FontWeight.bold,
-                                            fontSize: 15,
+                                            fontSize: 15.5,
+                                            fontWeight: FontWeight.w600,
                                           ),
                                         ),
                                       ],

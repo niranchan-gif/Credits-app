@@ -1,7 +1,6 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:http/http.dart' as http;
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:open_filex/open_filex.dart';
@@ -11,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../models/app_update_info.dart';
 import '../services/excel_backup_service.dart';
+import '../utils/app_typography.dart';
 import '../widgets/progress_dialog.dart';
 import '../widgets/rocket_update_header.dart';
 import '../config/update_message.dart';
@@ -185,8 +185,8 @@ class _ForceUpdateScreenState extends State<ForceUpdateScreen> {
           lastSpeedBytes = receivedBytes;
         }
 
-        // Throttle UI setState to ~80ms for 60fps smooth animation
-        if (now.difference(lastUiUpdate).inMilliseconds >= 80 || (totalBytes > 0 && receivedBytes >= totalBytes)) {
+        // Throttle UI setState to ~16ms (60fps, well above 24fps)
+        if (now.difference(lastUiUpdate).inMilliseconds >= 16 || (totalBytes > 0 && receivedBytes >= totalBytes)) {
           lastUiUpdate = now;
           if (totalBytes > 0) {
             final progress = receivedBytes / totalBytes;
@@ -468,20 +468,15 @@ class _ForceUpdateScreenState extends State<ForceUpdateScreen> {
                                 // 2. Title & subtitle matching mockup typography
                                 Text(
                                   updateTitle,
-                                  style: GoogleFonts.leagueSpartan(
-                                    fontSize: 24,
-                                    fontWeight: FontWeight.w700,
+                                  style: AppTypography.screenTitle(
                                     color: isDark ? Colors.white : const Color(0xFF142921),
-                                    letterSpacing: -0.2,
-                                    height: 1.25,
                                   ),
                                 ),
                                 if (updateSubtitle.isNotEmpty) ...[
                                   const SizedBox(height: 6),
                                   Text(
                                     updateSubtitle,
-                                    style: GoogleFonts.manrope(
-                                      fontSize: 13.5,
+                                    style: AppTypography.body(
                                       fontWeight: FontWeight.w500,
                                       color: isDark ? Colors.white.withValues(alpha: 0.7) : const Color(0xFF4A5F55),
                                     ),
@@ -583,9 +578,9 @@ class _ForceUpdateScreenState extends State<ForceUpdateScreen> {
                                           Expanded(
                                             child: Text(
                                               'Save a local backup first to protect your data before updating.',
-                                              style: GoogleFonts.manrope(
+                                              style: AppTypography.secondary(
                                                 fontSize: 12.5,
-                                                fontWeight: FontWeight.w600,
+                                                fontWeight: FontWeight.w500,
                                                 color: isDark ? Colors.white.withValues(alpha: 0.85) : const Color(0xFF4A5F55),
                                               ),
                                             ),
@@ -615,9 +610,9 @@ class _ForceUpdateScreenState extends State<ForceUpdateScreen> {
                                             const SizedBox(width: 6),
                                             Text(
                                               'Local backup saved! Ready to update.',
-                                              style: GoogleFonts.manrope(
+                                              style: AppTypography.status(
                                                 fontSize: 12.5,
-                                                fontWeight: FontWeight.w700,
+                                                fontWeight: FontWeight.w600,
                                                 color: const Color(0xFF13A383),
                                               ),
                                             ),
@@ -648,8 +643,8 @@ class _ForceUpdateScreenState extends State<ForceUpdateScreen> {
                                       ),
                                       child: Text(
                                         'Update Later',
-                                        style: GoogleFonts.manrope(
-                                          fontSize: 14.5,
+                                        style: AppTypography.label(
+                                          fontSize: 14,
                                           fontWeight: FontWeight.w600,
                                           color: isDark ? Colors.white.withValues(alpha: 0.7) : const Color(0xFF4A5F55),
                                         ),
@@ -663,13 +658,12 @@ class _ForceUpdateScreenState extends State<ForceUpdateScreen> {
                                         onPressed: _openInBrowser,
                                         child: Text(
                                           'Download via Browser instead',
-                                          style: GoogleFonts.manrope(
+                                          style: AppTypography.secondary(
                                             fontSize: 12.5,
                                             color: isDark
                                                 ? const Color(0xFFDAA464).withValues(alpha: 0.85)
                                                 : const Color(0xFFAD752B),
-                                            decoration: TextDecoration.underline,
-                                          ),
+                                          ).copyWith(decoration: TextDecoration.underline),
                                         ),
                                       ),
                                     ),
@@ -721,9 +715,9 @@ class _ForceUpdateScreenState extends State<ForceUpdateScreen> {
           Expanded(
             child: Text(
               text,
-              style: GoogleFonts.manrope(
+              style: AppTypography.body(
                 fontSize: 14,
-                fontWeight: FontWeight.w600,
+                fontWeight: FontWeight.w500,
                 color: isDark ? Colors.white.withValues(alpha: 0.88) : const Color(0xFF192A23),
               ),
             ),
@@ -774,7 +768,7 @@ class _ForceUpdateScreenState extends State<ForceUpdateScreen> {
                   const SizedBox(width: 10),
                   Text(
                     _downloadStatusText.isNotEmpty ? _downloadStatusText : 'Downloading...',
-                    style: GoogleFonts.manrope(
+                    style: AppTypography.secondary(
                       fontWeight: FontWeight.w600,
                       fontSize: 13,
                       color: isDark ? Colors.white : const Color(0xFF142921),
@@ -867,12 +861,12 @@ class _ForceUpdateScreenState extends State<ForceUpdateScreen> {
                     children: [
                       Text(
                         _downloadedSizeText,
-                        style: GoogleFonts.manrope(
+                        style: AppTypography.status(
                           color: isDark
                               ? Colors.white.withValues(alpha: 0.7)
                               : const Color(0xFF52665C),
                           fontSize: 12,
-                          fontWeight: FontWeight.w600,
+                          fontWeight: FontWeight.w500,
                         ),
                       ),
                       Container(
@@ -951,11 +945,10 @@ class _ForceUpdateScreenState extends State<ForceUpdateScreen> {
                 const SizedBox(width: 10),
                 Text(
                   text,
-                  style: GoogleFonts.manrope(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
+                  style: AppTypography.label(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
                     color: Colors.white,
-                    letterSpacing: 0.3,
                   ),
                 ),
               ],

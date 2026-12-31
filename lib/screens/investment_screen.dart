@@ -8,6 +8,7 @@ import '../providers/loan_provider.dart';
 import '../utils/fmt.dart';
 import '../utils/date_parser.dart';
 import '../utils/app_colors.dart';
+import '../utils/app_typography.dart';
 import '../widgets/app_keyboard/app_keyboard.dart';
 
 enum _TimeFilter { all, thisMonth, thisYear }
@@ -656,11 +657,10 @@ class _InvestmentScreenState extends State<InvestmentScreen> {
         children: [
           Text(
             'Total Invested',
-            style: TextStyle(
-              fontSize: 13,
+            style: AppTypography.label(
+              color: Colors.white.withValues(alpha: 0.85),
+              fontSize: 13.5,
               fontWeight: FontWeight.w500,
-              color: Colors.white.withValues(alpha: 0.8),
-              letterSpacing: 0.3,
             ),
           ),
           const SizedBox(height: 6),
@@ -668,11 +668,10 @@ class _InvestmentScreenState extends State<InvestmentScreen> {
             fit: BoxFit.scaleDown,
             child: Text(
               fmtINR(totalInvested),
-              style: const TextStyle(
-                fontSize: 34,
-                fontWeight: FontWeight.w900,
+              style: AppTypography.amountHero(
                 color: Colors.white,
-                letterSpacing: -0.5,
+                fontSize: 32,
+                fontWeight: FontWeight.w700,
               ),
             ),
           ),
@@ -934,11 +933,10 @@ class _InvestmentScreenState extends State<InvestmentScreen> {
                     children: [
                       Text(
                         '+ ${fmtINR(amount)}',
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w800,
+                        style: AppTypography.amountList(
                           color: AppColors.accent,
-                          letterSpacing: -0.2,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                       const SizedBox(width: 8),

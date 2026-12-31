@@ -13,6 +13,7 @@ import '../services/excel_export_service.dart';
 import '../utils/actions.dart';
 import '../utils/fmt.dart';
 import '../utils/app_colors.dart';
+import '../utils/app_typography.dart';
 import '../widgets/premium_card.dart';
 import 'investment_screen.dart';
 import 'on_hand_cash_screen.dart';
@@ -531,7 +532,13 @@ class _ReportsScreenState extends State<ReportsScreen> {
 
 
   Widget _sectionLabel(String label) {
-    return Text(label, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: Theme.of(context).colorScheme.onSurface));
+    return Text(
+      label,
+      style: AppTypography.sectionHeading(
+        color: Theme.of(context).colorScheme.onSurface,
+        fontSize: 17,
+      ),
+    );
   }
 
   Widget _statCard(String label, String value, IconData icon, Color color, {VoidCallback? onTap}) {
@@ -570,18 +577,18 @@ class _ReportsScreenState extends State<ReportsScreen> {
                   fit: BoxFit.scaleDown,
                   child: Text(
                     value,
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 20,
+                    style: AppTypography.amountCard(
                       color: Theme.of(context).colorScheme.onSurface,
+                      fontSize: 20,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ),
                 const SizedBox(height: 4),
                 Text(
                   label,
-                  style: TextStyle(
-                    fontSize: 12,
+                  style: AppTypography.secondary(
+                    fontSize: 12.5,
                     color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
                 ),
