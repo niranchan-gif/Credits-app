@@ -138,7 +138,19 @@ void main() {
 
       expect(find.text('New borrower'), findsOneWidget);
       expect(find.text('229'), findsOneWidget);
+      expect(find.text('Borrower code'), findsOneWidget);
+      expect(find.text('#'), findsNothing);
       expect(find.text('Borrower name'), findsOneWidget);
+      expect(tester.getTopLeft(find.text('Borrower code')).dy,
+          lessThan(tester.getTopLeft(find.text('Borrower name')).dy));
+      final codeField = find.widgetWithText(TextFormField, '229');
+      final nameField = find.widgetWithText(TextFormField, 'Enter name');
+      final phoneField =
+          find.widgetWithText(TextFormField, 'Enter phone number');
+      expect(tester.getSize(codeField).height,
+          closeTo(tester.getSize(nameField).height, 3));
+      expect(tester.getSize(phoneField).height,
+          closeTo(tester.getSize(nameField).height, 3));
       expect(find.text('Phone number'), findsOneWidget);
       expect(find.text('Address (optional)'), findsOneWidget);
       expect(find.text('Loan details'), findsOneWidget);
@@ -160,8 +172,9 @@ void main() {
       expect(find.text('Required'), findsNWidgets(2));
       expect(provider.addedBorrower, isNull);
 
-      // Edit borrower code via pill.
-      await tester.tap(find.byTooltip('Edit borrower code'));
+      // The borrower code is directly editable above the name.
+      await tester.ensureVisible(codeField);
+      await tester.tap(codeField);
       await tester.pumpAndSettle();
       await tester.enterText(
         find.widgetWithText(TextFormField, '229'),
@@ -184,8 +197,12 @@ void main() {
 
       final amountFields = find.widgetWithText(TextFormField, 'Enter amount');
       expect(amountFields, findsNWidgets(2));
+      await tester.ensureVisible(amountFields.at(0));
       await tester.enterText(amountFields.at(0), '25000');
+      await tester.ensureVisible(amountFields.at(1));
       await tester.enterText(amountFields.at(1), '2500');
+      await tester
+          .ensureVisible(find.widgetWithText(TextFormField, 'Enter days'));
       await tester.enterText(
         find.widgetWithText(TextFormField, 'Enter days'),
         '100',
@@ -196,12 +213,15 @@ void main() {
           .format(DateTime.now().add(const Duration(days: 100)));
       expect(find.text('Ends on $expectedEnd'), findsOneWidget);
 
+      await tester.ensureVisible(find.text('Loan date'));
       await tester.tap(find.text('Loan date'));
       await tester.pumpAndSettle();
       expect(find.byType(DatePickerDialog), findsOneWidget);
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
 
+      await tester
+          .ensureVisible(find.widgetWithText(TextFormField, 'Internal notes'));
       await tester.enterText(
         find.widgetWithText(TextFormField, 'Internal notes'),
         'Morning collection route',

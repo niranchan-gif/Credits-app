@@ -15,6 +15,7 @@ import 'package:credit/services/my_cash_service.dart';
 import 'package:credit/utils/app_theme.dart';
 import 'package:credit/widgets/app_keyboard/app_keyboard.dart';
 import 'package:credit/widgets/glass_background.dart';
+import 'package:credit/widgets/glass_card.dart';
 
 class _MyCashMockLoanProvider extends ChangeNotifier implements LoanProvider {
   @override
@@ -268,11 +269,30 @@ void main() {
       expect(find.text("Today's Collection"), findsOneWidget);
       expect(find.text('My Cash'), findsOneWidget);
       expect(find.text('Set cash'), findsOneWidget);
+      expect(tester.widget<Text>(find.text('Set cash')).style!.fontSize,
+          lessThanOrEqualTo(13));
 
       final heroBottom =
           tester.getBottomLeft(find.text("Today's Collection")).dy;
       final myCashTop = tester.getTopLeft(find.text('My Cash')).dy;
       expect(myCashTop, greaterThan(heroBottom));
+      // The cash row lives inside the very same green GlassCard.
+      final hero = find
+          .ancestor(
+            of: find.text("Today's Collection"),
+            matching: find.byType(GlassCard),
+          )
+          .first;
+      expect(find.descendant(of: hero, matching: find.text('My Cash')),
+          findsOneWidget);
+      expect(find.descendant(of: hero, matching: find.text('Add Borrower')),
+          findsOneWidget);
+      expect(find.descendant(of: hero, matching: find.text('Quick Pay')),
+          findsOneWidget);
+      expect(tester.getTopLeft(find.text('Quick Pay')).dy,
+          greaterThan(tester.getBottomLeft(find.text('My Cash')).dy));
+      expect(tester.getTopLeft(find.text('Collect')).dy,
+          greaterThan(tester.getBottomLeft(hero).dy));
 
       // Tapping unset tile opens Starting cash entry sheet directly (Option 3).
       await tester.tap(find.text('My Cash'));

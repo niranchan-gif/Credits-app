@@ -65,6 +65,10 @@ flutter:
     - assets/icon/logo.png
     - assets/fonts/
 
+  shaders:
+    - shaders/liquid_lens.frag
+    - shaders/status_bar_feather.frag
+
   fonts:
     - family: Inter
       fonts:

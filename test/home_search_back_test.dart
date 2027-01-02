@@ -16,6 +16,7 @@ import 'package:credit/screens/main_navigation_screen.dart';
 import 'package:credit/utils/app_theme.dart';
 import 'package:credit/widgets/app_keyboard/app_keyboard.dart';
 import 'package:credit/widgets/glass_background.dart';
+import 'package:credit/widgets/sliding_glass_pill_bar.dart';
 
 class _MockLoanProvider extends ChangeNotifier implements LoanProvider {
   List<Borrower> _borrowers = [];
@@ -146,6 +147,63 @@ void main() {
 
   tearDown(() {
     AppKeyboardController.instance.hide();
+  });
+
+  testWidgets('Borrower status tabs remain at the top while scrolling',
+      (tester) async {
+    tester.view.physicalSize = const Size(412, 915);
+    tester.view.devicePixelRatio = 1.0;
+    tester.view.padding = const FakeViewPadding(top: 40);
+    tester.view.viewPadding = const FakeViewPadding(top: 40);
+    addTearDown(tester.view.resetPadding);
+    addTearDown(tester.view.resetViewPadding);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final provider = _MockLoanProvider()
+      ..configure(
+          borrowers: List.generate(
+              30,
+              (i) => Borrower(
+                  id: i + 1,
+                  borrowerCode: '${100 + i}',
+                  name: 'Test borrower $i',
+                  phone: '9999999999',
+                  totalBalance: 500,
+                  loanCount: 1)));
+
+    await tester
+        .pumpWidget(_wrapHome(provider: provider, child: const HomeScreen()));
+    await tester.pumpAndSettle();
+    expect(find.byType(PinnedHeaderSliver), findsNWidgets(2));
+    final statusGlass = find.byKey(const ValueKey('home_status_bar_glass'));
+    expect(tester.getTopLeft(find.byType(CustomScrollView)).dy, 0);
+    expect(tester.getTopLeft(statusGlass).dy, 0);
+    expect(tester.getSize(statusGlass).height, greaterThanOrEqualTo(28));
+    final tabs = find.byType(SlidingGlassPillBar);
+    expect(tester.widget<SlidingGlassPillBar>(tabs).trackPadding,
+        const EdgeInsets.all(5));
+    expect(find.text('Collect'), findsOneWidget);
+    final initialTop = tester.getTopLeft(find.text('Collect')).dy;
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -650));
+    await tester.pumpAndSettle();
+    final pinnedTop = tester.getTopLeft(find.text('Collect')).dy;
+    expect(tester.getTopLeft(tabs).dy,
+        closeTo(tester.getBottomLeft(statusGlass).dy, 0.1));
+    expect(tester.widget<SlidingGlassPillBar>(tabs).trackPadding,
+        const EdgeInsets.fromLTRB(5, 0, 5, 10));
+    expect(pinnedTop, greaterThanOrEqualTo(28));
+    expect(pinnedTop, lessThan(initialTop - 100));
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -400));
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(find.text('Collect')).dy, closeTo(pinnedTop, 1));
+    expect(tester.getTopLeft(statusGlass).dy, 0);
+    expect(tester.getTopLeft(find.text('Collect')).dy,
+        greaterThan(tester.getBottomLeft(statusGlass).dy));
+    expect(find.text('Paid').hitTestable(), findsOneWidget);
+    expect(find.text('Closed').hitTestable(), findsOneWidget);
+    expect(find.text('Inactive').hitTestable(), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('Pressing back on standalone HomeScreen closes open search',

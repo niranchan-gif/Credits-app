@@ -1,10 +1,11 @@
 {
-  "buildNumber": 55,
-  "apkUrl": "https://github.com/niranchan-gif/Credits-app/releases/download/Creditsv3/app-release.apk",
+  "buildNumber": 66,
+  "apkUrl": "https://github.com/niranchan-gif/Credits-app/releases/download/Creditsv66/app-release.apk",
   "title": "Upgrade to the new version of our app",
   "message": "What's new in this update:",
   "releaseNotes": [
-    "Database bug fixed",
-    "Reports Screen UI updated "
+    "Refined liquid glass navigation and status tabs",
+    "Quick Pay and Add Borrower integrated into collection card",
+    "Improved borrower form and transparent status-bar scrolling"
   ]
 }

@@ -47,6 +47,7 @@ class AppTextFormField extends StatefulWidget {
   final void Function(String)? onChanged;
   final VoidCallback? onFieldSubmitted;
   final int maxLines;
+  final int? minLines;
   final bool readOnly;
   final bool autofocus;
   final TextStyle? style;
@@ -66,6 +67,7 @@ class AppTextFormField extends StatefulWidget {
     this.onChanged,
     this.onFieldSubmitted,
     this.maxLines = 1,
+    this.minLines,
     this.readOnly = false,
     this.autofocus = false,
     this.style,
@@ -170,15 +172,21 @@ class _AppTextFormFieldState extends State<AppTextFormField> {
           focusNode: _focusNode,
           readOnly: widget.readOnly,
           showCursor: !widget.readOnly,
-          keyboardType: useNative ? _resolveNativeKeyboardType(widget.keyboardType) : TextInputType.none,
-          textInputAction: useNative ? _resolveNativeAction(widget.textInputAction) : null,
+          keyboardType: useNative
+              ? _resolveNativeKeyboardType(widget.keyboardType)
+              : TextInputType.none,
+          textInputAction:
+              useNative ? _resolveNativeAction(widget.textInputAction) : null,
           enableInteractiveSelection: true,
           maxLines: widget.maxLines,
+          minLines: widget.minLines,
           autofocus: widget.autofocus,
           style: widget.style,
           validator: widget.validator,
           onChanged: widget.onChanged,
-          onFieldSubmitted: widget.onFieldSubmitted != null ? (_) => widget.onFieldSubmitted!() : null,
+          onFieldSubmitted: widget.onFieldSubmitted != null
+              ? (_) => widget.onFieldSubmitted!()
+              : null,
           onTap: () {
             if (!widget.readOnly && !useNative) {
               AppKeyboardController.instance.attach(
@@ -196,7 +204,9 @@ class _AppTextFormFieldState extends State<AppTextFormField> {
               InputDecoration(
                 labelText: widget.labelText,
                 hintText: widget.hintText,
-                prefixIcon: widget.prefixIcon != null ? Icon(widget.prefixIcon, size: 20) : null,
+                prefixIcon: widget.prefixIcon != null
+                    ? Icon(widget.prefixIcon, size: 20)
+                    : null,
                 suffixIcon: widget.suffixIcon,
               ),
         );

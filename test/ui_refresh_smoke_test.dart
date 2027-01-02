@@ -247,7 +247,8 @@ void main() {
   });
 
   group('UI Refresh Smoke & Responsive Tests', () {
-    testWidgets('HomeScreen shows loading state then empty state cleanly', (tester) async {
+    testWidgets('HomeScreen shows loading state then empty state cleanly',
+        (tester) async {
       _setTestSurface(tester, const Size(390, 844));
       final provider = _FakeLoanProvider()
         ..configure(isLoading: true, borrowers: []);
@@ -487,7 +488,7 @@ void main() {
     );
 
     testWidgets(
-      'MainNavigationScreen inline + pill, active-only labels, and read-only lock render cleanly at 320px and 1.5x text scale',
+      'MainNavigationScreen full-width pill, home quick actions, and read-only lock render cleanly at 320px and 1.5x text scale',
       (tester) async {
         _setTestSurface(tester, const Size(320, 640));
         _mockPlatformChannels(tester);
@@ -528,36 +529,26 @@ void main() {
         expect(find.byTooltip('Reports'), findsNothing);
         expect(find.text('Reports'), findsAtLeastNWidgets(1));
 
-        // Open inline + menu inside bottom nav track and verify pills render cleanly
-        await tester.tap(find.byTooltip('Quick actions'));
+        // Quick actions now live on Home, never in the navigation pill.
+        expect(find.byTooltip('Quick actions'), findsNothing);
+        await tester.tap(find.byTooltip('Home'));
         await tester.pumpAndSettle();
-        expect(find.byTooltip('Close quick actions'), findsOneWidget);
         expect(find.text('Quick Pay'), findsOneWidget);
         expect(find.text('Add Borrower'), findsOneWidget);
-        final openQuickPayOpacity = tester.widget<AnimatedOpacity>(
-          find
-              .ancestor(
-                of: find.text('Quick Pay'),
-                matching: find.byType(AnimatedOpacity),
-              )
-              .first,
-        );
-        expect(openQuickPayOpacity.opacity, 1.0);
+        expect(find.byTooltip('Quick actions'), findsNothing);
+        InkWell action(String label) => tester.widget<InkWell>(
+              find
+                  .ancestor(
+                      of: find.text(label), matching: find.byType(InkWell))
+                  .first,
+            );
+        expect(action('Quick Pay').onTap, isNotNull);
+        expect(action('Add Borrower').onTap, isNotNull);
 
-        // Enabling read-only mode collapses the open quick menu and disables +
         BackupFreshnessService.isReadOnlyMode.value = true;
         await tester.pumpAndSettle();
-        expect(find.byTooltip('Read-only mode'), findsOneWidget);
-        expect(find.byTooltip('Close quick actions'), findsNothing);
-        final lockedQuickPayOpacity = tester.widget<AnimatedOpacity>(
-          find
-              .ancestor(
-                of: find.text('Quick Pay'),
-                matching: find.byType(AnimatedOpacity),
-              )
-              .first,
-        );
-        expect(lockedQuickPayOpacity.opacity, 0.0);
+        expect(action('Quick Pay').onTap, isNull);
+        expect(action('Add Borrower').onTap, isNull);
         expect(tester.takeException(), isNull);
 
         // Dispose widget tree and advance past any internal timeout timers

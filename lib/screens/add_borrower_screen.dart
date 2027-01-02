@@ -45,8 +45,6 @@ class _AddBorrowerScreenState extends State<AddBorrowerScreen> {
 
   DateTime _loanDate = DateTime.now();
   bool _isSaving = false;
-  bool _codeEditing = false;
-  bool _notesExpanded = false;
 
   bool get _isEditMode => widget.borrower != null;
 
@@ -72,7 +70,8 @@ class _AddBorrowerScreenState extends State<AddBorrowerScreen> {
   void initState() {
     super.initState();
     final b = widget.borrower;
-    _codeCtrl = TextEditingController(text: b?.displayBorrowerCode ?? '');
+    _codeCtrl = TextEditingController(
+        text: (b?.displayBorrowerCode ?? '').replaceFirst(RegExp(r'^#'), ''));
     _nameCtrl = TextEditingController(text: b?.name ?? '');
     _phoneCtrl = TextEditingController(text: b?.phone ?? '');
     _addressCtrl = TextEditingController(text: b?.address ?? '');
@@ -80,10 +79,7 @@ class _AddBorrowerScreenState extends State<AddBorrowerScreen> {
     _interestAmountCtrl = TextEditingController();
     _installmentDaysCtrl = TextEditingController();
     _notesCtrl = TextEditingController(text: b?.notes ?? '');
-    _notesExpanded = _notesCtrl.text.trim().isNotEmpty;
 
-    _codeFocus.addListener(_handleCodeFocusChange);
-    _notesFocus.addListener(_handleNotesFocusChange);
     for (final node in [
       _nameFocus,
       _phoneFocus,
@@ -100,7 +96,7 @@ class _AddBorrowerScreenState extends State<AddBorrowerScreen> {
       WidgetsBinding.instance.addPostFrameCallback((_) async {
         final code = await context.read<LoanProvider>().generateBorrowerCode();
         if (mounted && _codeCtrl.text.isEmpty) {
-          setState(() => _codeCtrl.text = code);
+          setState(() => _codeCtrl.text = code.replaceFirst(RegExp(r'^#'), ''));
         }
       });
     }
@@ -111,29 +107,12 @@ class _AddBorrowerScreenState extends State<AddBorrowerScreen> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.borrower != widget.borrower) {
       final b = widget.borrower;
-      _codeCtrl.text = b?.displayBorrowerCode ?? '';
+      _codeCtrl.text =
+          (b?.displayBorrowerCode ?? '').replaceFirst(RegExp(r'^#'), '');
       _nameCtrl.text = b?.name ?? '';
       _phoneCtrl.text = b?.phone ?? '';
       _addressCtrl.text = b?.address ?? '';
       _notesCtrl.text = b?.notes ?? '';
-      _notesExpanded = _notesCtrl.text.trim().isNotEmpty;
-    }
-  }
-
-  void _handleCodeFocusChange() {
-    if (!mounted) return;
-    final focused = _codeFocus.hasFocus;
-    if (focused != _codeEditing) {
-      setState(() => _codeEditing = focused);
-    }
-  }
-
-  void _handleNotesFocusChange() {
-    if (!mounted) return;
-    final shouldExpand =
-        _notesFocus.hasFocus || _notesCtrl.text.trim().isNotEmpty;
-    if (shouldExpand != _notesExpanded) {
-      setState(() => _notesExpanded = shouldExpand);
     }
   }
 
@@ -144,8 +123,6 @@ class _AddBorrowerScreenState extends State<AddBorrowerScreen> {
 
   @override
   void dispose() {
-    _codeFocus.removeListener(_handleCodeFocusChange);
-    _notesFocus.removeListener(_handleNotesFocusChange);
     for (final node in [
       _nameFocus,
       _phoneFocus,
@@ -185,9 +162,6 @@ class _AddBorrowerScreenState extends State<AddBorrowerScreen> {
 
   void _beginCodeEdit() {
     if (_isCodeReadOnly) return;
-    if (!_codeEditing) {
-      setState(() => _codeEditing = true);
-    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         _codeFocus.requestFocus();
@@ -303,29 +277,121 @@ class _AddBorrowerScreenState extends State<AddBorrowerScreen> {
     if (mounted) Navigator.pop(context);
   }
 
-  InputDecoration _bentoInputDecoration({
+  TextStyle _inputStyle(bool isDark) => AppTypography.body(
+        color: AppColors.primaryText(isDark),
+        fontSize: 14.5,
+        fontWeight: FontWeight.w500,
+      ).copyWith(fontFeatures: AppTypography.tabularFeatures);
+
+  InputDecoration _fieldDecoration({
     required bool isDark,
-    required String hintText,
-    required TextStyle hintStyle,
+    required String hint,
+    String? prefix,
+    IconData? suffix,
   }) {
+    final accent = AppColors.accentFor(isDark);
+    OutlineInputBorder outline(Color color, [double width = 1]) =>
+        OutlineInputBorder(
+          borderRadius: BorderRadius.circular(13),
+          borderSide: BorderSide(color: color, width: width),
+        );
+    final border = outline(accent.withValues(alpha: isDark ? 0.22 : 0.16));
+    final error = outline(AppColors.errorFor(isDark));
     return InputDecoration(
-      hintText: hintText,
-      hintStyle: hintStyle,
-      filled: false,
+      hintText: hint,
+      hintStyle: AppTypography.body(
+        color: AppColors.tertiaryText(isDark),
+        fontSize: 14.5,
+      ),
+      prefixText: prefix,
+      prefixStyle: _inputStyle(isDark).copyWith(color: accent),
+      suffixIcon: suffix == null ? null : Icon(suffix, size: 17, color: accent),
+      suffixIconConstraints: const BoxConstraints(minWidth: 36, minHeight: 44),
+      filled: true,
+      fillColor:
+          isDark ? AppColors.surfaceElevatedDark : const Color(0xFFF4F8F5),
       isDense: true,
-      border: InputBorder.none,
-      enabledBorder: InputBorder.none,
-      focusedBorder: InputBorder.none,
-      errorBorder: InputBorder.none,
-      focusedErrorBorder: InputBorder.none,
-      contentPadding: EdgeInsets.zero,
+      constraints: const BoxConstraints(minHeight: 48),
+      border: border,
+      enabledBorder: border,
+      focusedBorder: outline(accent.withValues(alpha: 0.78), 1.4),
+      errorBorder: error,
+      focusedErrorBorder: outline(AppColors.errorFor(isDark), 1.4),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
       errorStyle: AppTypography.secondary(
         color: AppColors.errorFor(isDark),
         fontSize: 11,
-        fontWeight: FontWeight.w500,
       ).copyWith(height: 1.15),
+      errorMaxLines: 2,
     );
   }
+
+  Widget _fieldLabel(bool isDark, String label, Widget child) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(label,
+              style: AppTypography.label(
+                  color: AppColors.secondaryText(isDark),
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600)),
+          const SizedBox(height: 6),
+          child,
+        ],
+      );
+
+  Widget _input({
+    required bool isDark,
+    required String label,
+    required String hint,
+    required TextEditingController controller,
+    required FocusNode focus,
+    required AppKeyboardType keyboard,
+    required VoidCallback onSubmitted,
+    String? Function(String?)? validator,
+    String? prefix,
+    IconData? suffix,
+    bool readOnly = false,
+    int maxLines = 1,
+    AppKeyboardAction action = AppKeyboardAction.next,
+  }) =>
+      _fieldLabel(
+          isDark,
+          label,
+          AppTextFormField(
+            controller: controller,
+            focusNode: focus,
+            labelText: label,
+            keyboardType: keyboard,
+            textInputAction: action,
+            maxLines: maxLines,
+            minLines: 1,
+            readOnly: readOnly,
+            onFieldSubmitted: onSubmitted,
+            validator: validator,
+            style: _inputStyle(isDark),
+            decoration: _fieldDecoration(
+                isDark: isDark, hint: hint, prefix: prefix, suffix: suffix),
+          ));
+
+  Widget _fieldPair(Widget first, Widget second, double textScale) =>
+      LayoutBuilder(
+        builder: (context, constraints) {
+          if (constraints.maxWidth < 300 || textScale >= 1.35) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [first, const SizedBox(height: 12), second],
+            );
+          }
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: first),
+              const SizedBox(width: 12),
+              Expanded(child: second)
+            ],
+          );
+        },
+      );
 
   List<BoxShadow> _subtleGlassShadow(bool isDark) {
     return [
@@ -414,20 +480,12 @@ class _AddBorrowerScreenState extends State<AddBorrowerScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            _buildPersonalDetailsCard(
-                              isDark: isDark,
-                              textScale: textScale,
-                            ),
+                            _buildPersonalDetailsCard(isDark: isDark),
                             if (!_isEditMode) ...[
                               const SizedBox(height: 20),
                               _buildLoanDetailsHeader(isDark),
                               const SizedBox(height: 12),
                               _buildLoanAmountCard(
-                                isDark: isDark,
-                                textScale: textScale,
-                              ),
-                              const SizedBox(height: 12),
-                              _buildDateAndDurationRow(
                                 isDark: isDark,
                                 textScale: textScale,
                               ),
@@ -518,331 +576,76 @@ class _AddBorrowerScreenState extends State<AddBorrowerScreen> {
               ),
             ),
           ),
-          const SizedBox(width: 10),
-          _buildBorrowerCodePill(isDark, accent),
         ],
       ),
-    );
-  }
-
-  Widget _buildBorrowerCodePill(bool isDark, Color accent) {
-    return FormField<String>(
-      validator: (_) => _normalizedCode().isEmpty ? 'ID required' : null,
-      builder: (field) {
-        final borderColor = field.hasError
-            ? AppColors.errorFor(isDark)
-            : (_codeEditing
-                ? accent.withValues(alpha: 0.60)
-                : (isDark
-                    ? AppColors.subtleBorder(true)
-                    : Colors.white.withValues(alpha: 0.92)));
-
-        return Tooltip(
-          message: _isCodeReadOnly ? 'Borrower code' : 'Edit borrower code',
-          child: GlassCard(
-            borderRadius: 999,
-            blur: 14,
-            color: _glassFill(isDark, lightAlpha: 0.78),
-            border: Border.all(
-              color: borderColor,
-              width: _codeEditing || field.hasError ? 1.3 : 1.0,
-            ),
-            boxShadow: _subtleGlassShadow(isDark),
-            onTap: _isCodeReadOnly ? null : _beginCodeEdit,
-            padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  '#',
-                  style: AppTypography.amountList(
-                    color: accent,
-                    fontSize: 14.5,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                if (_codeEditing && !_isCodeReadOnly)
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(
-                      minWidth: 32,
-                      maxWidth: 82,
-                    ),
-                    child: IntrinsicWidth(
-                      child: AppTextFormField(
-                        controller: _codeCtrl,
-                        focusNode: _codeFocus,
-                        keyboardType: AppKeyboardType.text,
-                        textInputAction: AppKeyboardAction.next,
-                        onChanged: (_) => field.didChange(_codeCtrl.text),
-                        onFieldSubmitted: () => _nameFocus.requestFocus(),
-                        style: AppTypography.amountList(
-                          color: accent,
-                          fontSize: 14.5,
-                          fontWeight: FontWeight.w700,
-                        ),
-                        decoration: _bentoInputDecoration(
-                          isDark: isDark,
-                          hintText: 'ID',
-                          hintStyle: AppTypography.amountList(
-                            color: accent.withValues(alpha: 0.45),
-                            fontSize: 14.5,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                    ),
-                  )
-                else
-                  ValueListenableBuilder<TextEditingValue>(
-                    valueListenable: _codeCtrl,
-                    builder: (context, value, _) {
-                      final codeText = value.text.trim();
-                      final display = codeText.startsWith('#')
-                          ? codeText.substring(1)
-                          : codeText;
-                      return ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 90),
-                        child: Text(
-                          display.isEmpty ? '---' : display,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTypography.amountList(
-                            color: accent,
-                            fontSize: 14.5,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                if (!_isCodeReadOnly) ...[
-                  const SizedBox(width: 6),
-                  Icon(
-                    LucideIcons.pencil,
-                    size: 13.5,
-                    color: accent,
-                  ),
-                ],
-              ],
-            ),
-          ),
-        );
-      },
     );
   }
 
   Widget _buildPersonalDetailsCard({
     required bool isDark,
-    required double textScale,
-  }) {
-    final accent = AppColors.accentFor(isDark);
-    final secondaryText = AppColors.secondaryText(isDark);
-    final hintColor = AppColors.tertiaryText(isDark);
-
-    final nameSurfaceFill = isDark
-        ? accent.withValues(alpha: 0.14)
-        : const Color(0xFFE3F0E9).withValues(alpha: 0.78);
-    final dividerColor = isDark
-        ? Colors.white.withValues(alpha: 0.10)
-        : accent.withValues(alpha: 0.14);
-
-    return GlassCard(
-      borderRadius: 22,
-      blur: 16,
-      color: _glassFill(isDark, lightAlpha: 0.78),
-      border: _glassBorder(
-        isDark,
-        focused: _nameFocus.hasFocus ||
-            _phoneFocus.hasFocus ||
-            _addressFocus.hasFocus,
-      ),
-      boxShadow: _subtleGlassShadow(isDark),
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Borrower name',
-            style: AppTypography.label(
-              color: secondaryText,
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          const SizedBox(height: 8),
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: () => _nameFocus.requestFocus(),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 140),
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              decoration: BoxDecoration(
-                color: nameSurfaceFill,
-                borderRadius: BorderRadius.circular(15),
-                border: Border.all(
-                  color: _nameFocus.hasFocus
-                      ? accent.withValues(alpha: 0.55)
-                      : accent.withValues(alpha: isDark ? 0.20 : 0.10),
-                  width: _nameFocus.hasFocus ? 1.2 : 1.0,
-                ),
-              ),
-              child: AppTextFormField(
+  }) =>
+      GlassCard(
+        borderRadius: 22,
+        blur: 16,
+        color: _glassFill(isDark, lightAlpha: 0.82),
+        border: _glassBorder(isDark),
+        boxShadow: _subtleGlassShadow(isDark),
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _input(
+                isDark: isDark,
+                label: 'Borrower code',
+                hint: 'Enter code',
+                controller: _codeCtrl,
+                focus: _codeFocus,
+                keyboard: AppKeyboardType.text,
+                readOnly: _isCodeReadOnly,
+                suffix: _isCodeReadOnly ? LucideIcons.lock : LucideIcons.pencil,
+                onSubmitted: () => _nameFocus.requestFocus(),
+                validator: (_) =>
+                    _normalizedCode().isEmpty ? 'ID required' : null),
+            const SizedBox(height: 12),
+            _input(
+                isDark: isDark,
+                label: 'Borrower name',
+                hint: 'Enter name',
                 controller: _nameCtrl,
-                focusNode: _nameFocus,
-                keyboardType: AppKeyboardType.text,
-                textInputAction: AppKeyboardAction.next,
+                focus: _nameFocus,
+                keyboard: AppKeyboardType.text,
                 maxLines: 2,
-                onFieldSubmitted: () => _phoneFocus.requestFocus(),
+                onSubmitted: () => _phoneFocus.requestFocus(),
                 validator: (v) =>
-                    v == null || v.trim().isEmpty ? 'Name required' : null,
-                style: AppTypography.borrowerName(
-                  color: AppColors.primaryText(isDark),
-                  fontSize: 18,
-                  fontWeight: FontWeight.w600,
-                ),
-                decoration: _bentoInputDecoration(
-                  isDark: isDark,
-                  hintText: 'Enter name',
-                  hintStyle: AppTypography.borrowerName(
-                    color: hintColor,
-                    fontSize: 18,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 15),
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final stackFields =
-                  constraints.maxWidth < 270 || textScale >= 1.45;
-
-              final phoneColumn = _buildSubFieldColumn(
+                    v == null || v.trim().isEmpty ? 'Name required' : null),
+            const SizedBox(height: 12),
+            _input(
                 isDark: isDark,
                 label: 'Phone number',
-                focusNode: _phoneFocus,
-                child: AppTextFormField(
-                  controller: _phoneCtrl,
-                  focusNode: _phoneFocus,
-                  keyboardType: AppKeyboardType.phone,
-                  textInputAction: AppKeyboardAction.next,
-                  onFieldSubmitted: () => _addressFocus.requestFocus(),
-                  validator: (v) =>
-                      v != null && v.isNotEmpty && v.trim().length < 10
-                          ? 'Enter valid phone'
-                          : null,
-                  style: AppTypography.body(
-                    color: AppColors.primaryText(isDark),
-                    fontSize: 14.5,
-                    fontWeight: FontWeight.w500,
-                  ).copyWith(fontFeatures: AppTypography.tabularFeatures),
-                  decoration: _bentoInputDecoration(
-                    isDark: isDark,
-                    hintText: 'Enter phone number',
-                    hintStyle: AppTypography.body(
-                      color: hintColor,
-                      fontSize: 13.5,
-                    ),
-                  ),
-                ),
-              );
-
-              final addressColumn = _buildSubFieldColumn(
+                hint: 'Enter phone number',
+                controller: _phoneCtrl,
+                focus: _phoneFocus,
+                keyboard: AppKeyboardType.phone,
+                onSubmitted: () => _addressFocus.requestFocus(),
+                validator: (v) =>
+                    v != null && v.isNotEmpty && v.trim().length < 10
+                        ? 'Enter valid phone'
+                        : null),
+            const SizedBox(height: 12),
+            _input(
                 isDark: isDark,
                 label: 'Address (optional)',
-                focusNode: _addressFocus,
-                child: AppTextFormField(
-                  controller: _addressCtrl,
-                  focusNode: _addressFocus,
-                  keyboardType: AppKeyboardType.text,
-                  textInputAction: AppKeyboardAction.next,
-                  maxLines: 3,
-                  onFieldSubmitted: () => _isEditMode
-                      ? _notesFocus.requestFocus()
-                      : _loanAmountFocus.requestFocus(),
-                  style: AppTypography.body(
-                    color: AppColors.primaryText(isDark),
-                    fontSize: 14.5,
-                    fontWeight: FontWeight.w500,
-                  ),
-                  decoration: _bentoInputDecoration(
-                    isDark: isDark,
-                    hintText: 'Enter address',
-                    hintStyle: AppTypography.body(
-                      color: hintColor,
-                      fontSize: 13.5,
-                    ),
-                  ),
-                ),
-              );
-
-              if (stackFields) {
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    phoneColumn,
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      child: Container(height: 1, color: dividerColor),
-                    ),
-                    addressColumn,
-                  ],
-                );
-              }
-
-              return Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(child: phoneColumn),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 4,
-                    ),
-                    child: Container(
-                      width: 1,
-                      height: 44,
-                      color: dividerColor,
-                    ),
-                  ),
-                  Expanded(child: addressColumn),
-                ],
-              );
-            },
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildSubFieldColumn({
-    required bool isDark,
-    required String label,
-    required FocusNode focusNode,
-    required Widget child,
-  }) {
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: () => focusNode.requestFocus(),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label,
-            style: AppTypography.label(
-              color: AppColors.secondaryText(isDark),
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          const SizedBox(height: 5),
-          child,
-        ],
-      ),
-    );
-  }
+                hint: 'Enter address',
+                controller: _addressCtrl,
+                focus: _addressFocus,
+                keyboard: AppKeyboardType.text,
+                maxLines: 3,
+                onSubmitted: () => _isEditMode
+                    ? _notesFocus.requestFocus()
+                    : _loanAmountFocus.requestFocus()),
+          ],
+        ),
+      );
 
   Widget _buildLoanDetailsHeader(bool isDark) {
     final accent = AppColors.accentFor(isDark);
@@ -879,338 +682,74 @@ class _AddBorrowerScreenState extends State<AddBorrowerScreen> {
     required bool isDark,
     required double textScale,
   }) {
-    final accent = AppColors.accentFor(isDark);
-    final secondaryText = AppColors.secondaryText(isDark);
-    final hintColor = AppColors.tertiaryText(isDark);
-
-    final dividerColor = isDark
-        ? Colors.white.withValues(alpha: 0.10)
-        : accent.withValues(alpha: 0.14);
-    final interestFill = isDark
-        ? accent.withValues(alpha: 0.14)
-        : const Color(0xFFE3F0E9).withValues(alpha: 0.78);
-
-    Widget buildPrincipalBlock() {
-      return GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: () => _loanAmountFocus.requestFocus(),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 4),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Loan amount',
-                style: AppTypography.label(
-                  color: secondaryText,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.baseline,
-                textBaseline: TextBaseline.alphabetic,
-                children: [
-                  Text(
-                    '₹',
-                    style: AppTypography.amountHero(
-                      color: accent,
-                      fontSize: 25,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: AppTextFormField(
-                      controller: _loanAmountCtrl,
-                      focusNode: _loanAmountFocus,
-                      keyboardType: AppKeyboardType.number,
-                      textInputAction: AppKeyboardAction.next,
-                      onFieldSubmitted: () =>
-                          _interestAmountFocus.requestFocus(),
-                      validator: (v) {
-                        if (v == null || v.trim().isEmpty) return 'Required';
-                        if (double.tryParse(v.trim()) == null) {
-                          return 'Invalid';
-                        }
-                        return null;
-                      },
-                      style: AppTypography.amountHero(
-                        color: AppColors.primaryText(isDark),
-                        fontSize: 24,
-                        fontWeight: FontWeight.w700,
-                      ),
-                      decoration: _bentoInputDecoration(
-                        isDark: isDark,
-                        hintText: 'Enter amount',
-                        hintStyle: AppTypography.body(
-                          color: hintColor,
-                          fontSize: 15.5,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      );
+    String? amountValidator(String? value) {
+      if (value == null || value.trim().isEmpty) return 'Required';
+      if (double.tryParse(value.trim()) == null) return 'Invalid';
+      return null;
     }
 
-    Widget buildInterestBlock() {
-      return GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: () => _interestAmountFocus.requestFocus(),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 140),
-          padding: const EdgeInsets.fromLTRB(12, 11, 12, 11),
-          decoration: BoxDecoration(
-            color: interestFill,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-              color: _interestAmountFocus.hasFocus
-                  ? accent.withValues(alpha: 0.55)
-                  : accent.withValues(alpha: isDark ? 0.20 : 0.12),
-              width: _interestAmountFocus.hasFocus ? 1.2 : 1.0,
-            ),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Interest amount',
-                style: AppTypography.label(
-                  color: secondaryText,
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              const SizedBox(height: 7),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.baseline,
-                textBaseline: TextBaseline.alphabetic,
-                children: [
-                  Text(
-                    '₹',
-                    style: AppTypography.amountCard(
-                      color: accent,
-                      fontSize: 20,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const SizedBox(width: 5),
-                  Expanded(
-                    child: AppTextFormField(
-                      controller: _interestAmountCtrl,
-                      focusNode: _interestAmountFocus,
-                      keyboardType: AppKeyboardType.number,
-                      textInputAction: AppKeyboardAction.next,
-                      onFieldSubmitted: () => _daysFocus.requestFocus(),
-                      validator: (v) {
-                        if (v == null || v.trim().isEmpty) return 'Required';
-                        if (double.tryParse(v.trim()) == null) {
-                          return 'Invalid';
-                        }
-                        return null;
-                      },
-                      style: AppTypography.amountCard(
-                        color: AppColors.primaryText(isDark),
-                        fontSize: 19,
-                        fontWeight: FontWeight.w700,
-                      ),
-                      decoration: _bentoInputDecoration(
-                        isDark: isDark,
-                        hintText: 'Enter amount',
-                        hintStyle: AppTypography.body(
-                          color: hintColor,
-                          fontSize: 14,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ],
+    final principal = _input(
+        isDark: isDark,
+        label: 'Loan amount',
+        hint: 'Enter amount',
+        controller: _loanAmountCtrl,
+        focus: _loanAmountFocus,
+        keyboard: AppKeyboardType.number,
+        prefix: '\u20b9 ',
+        onSubmitted: () => _interestAmountFocus.requestFocus(),
+        validator: amountValidator);
+    final interest = _input(
+        isDark: isDark,
+        label: 'Interest amount',
+        hint: 'Enter amount',
+        controller: _interestAmountCtrl,
+        focus: _interestAmountFocus,
+        keyboard: AppKeyboardType.number,
+        prefix: '\u20b9 ',
+        onSubmitted: () => _daysFocus.requestFocus(),
+        validator: amountValidator);
+    final formattedDate = DateFormat('dd MMM yyyy').format(_loanDate);
+    final date = Semantics(
+      button: true,
+      label: 'Loan date, $formattedDate',
+      child: InkWell(
+        borderRadius: BorderRadius.circular(13),
+        onTap: _pickDate,
+        child: _fieldLabel(
+          isDark,
+          'Loan date',
+          InputDecorator(
+            decoration: _fieldDecoration(
+                isDark: isDark, hint: '', suffix: LucideIcons.calendar),
+            child: Text(formattedDate, style: _inputStyle(isDark), maxLines: 1),
           ),
         ),
-      );
-    }
-
+      ),
+    );
+    final duration = _input(
+        isDark: isDark,
+        label: 'Duration (days)',
+        hint: 'Enter days',
+        controller: _installmentDaysCtrl,
+        focus: _daysFocus,
+        keyboard: AppKeyboardType.number,
+        onSubmitted: () => _notesFocus.requestFocus());
     return GlassCard(
       borderRadius: 22,
       blur: 16,
-      color: _glassFill(isDark, lightAlpha: 0.78),
-      border: _glassBorder(
-        isDark,
-        focused: _loanAmountFocus.hasFocus,
-      ),
+      color: _glassFill(isDark, lightAlpha: 0.82),
+      border: _glassBorder(isDark),
       boxShadow: _subtleGlassShadow(isDark),
-      padding: const EdgeInsets.fromLTRB(16, 14, 14, 14),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final stackVertically =
-              constraints.maxWidth < 270 || textScale >= 1.5;
-
-          if (stackVertically) {
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                buildPrincipalBlock(),
-                const SizedBox(height: 12),
-                buildInterestBlock(),
-              ],
-            );
-          }
-
-          return Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Expanded(flex: 11, child: buildPrincipalBlock()),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 10),
-                child: Container(
-                  width: 1,
-                  height: 54,
-                  color: dividerColor,
-                ),
-              ),
-              Expanded(flex: 9, child: buildInterestBlock()),
-            ],
-          );
-        },
-      ),
-    );
-  }
-
-  Widget _buildDateAndDurationRow({
-    required bool isDark,
-    required double textScale,
-  }) {
-    final accent = AppColors.accentFor(isDark);
-    final secondaryText = AppColors.secondaryText(isDark);
-    final hintColor = AppColors.tertiaryText(isDark);
-    final formattedDate = DateFormat('dd MMM yyyy').format(_loanDate);
-
-    final dateTile = Semantics(
-      button: true,
-      label: 'Loan date, $formattedDate',
-      child: GlassCard(
-        borderRadius: 20,
-        blur: 16,
-        color: _glassFill(isDark, lightAlpha: 0.78),
-        border: _glassBorder(isDark),
-        boxShadow: _subtleGlassShadow(isDark),
-        onTap: _pickDate,
-        padding: const EdgeInsets.fromLTRB(16, 13, 16, 13),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 52),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                'Loan date',
-                style: AppTypography.label(
-                  color: secondaryText,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              const SizedBox(height: 7),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  formattedDate,
-                  maxLines: 1,
-                  style: AppTypography.amountCard(
-                    color: accent,
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-
-    final durationTile = GlassCard(
-      borderRadius: 20,
-      blur: 16,
-      color: _glassFill(isDark, lightAlpha: 0.78),
-      border: _glassBorder(isDark, focused: _daysFocus.hasFocus),
-      boxShadow: _subtleGlassShadow(isDark),
-      onTap: () => _daysFocus.requestFocus(),
-      padding: const EdgeInsets.fromLTRB(16, 13, 16, 13),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 52),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              'Duration (days)',
-              style: AppTypography.label(
-                color: secondaryText,
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            const SizedBox(height: 7),
-            AppTextFormField(
-              controller: _installmentDaysCtrl,
-              focusNode: _daysFocus,
-              keyboardType: AppKeyboardType.number,
-              textInputAction: AppKeyboardAction.next,
-              onFieldSubmitted: () => _notesFocus.requestFocus(),
-              style: AppTypography.amountCard(
-                color: AppColors.primaryText(isDark),
-                fontSize: 16,
-                fontWeight: FontWeight.w600,
-              ),
-              decoration: _bentoInputDecoration(
-                isDark: isDark,
-                hintText: 'Enter days',
-                hintStyle: AppTypography.body(
-                  color: hintColor,
-                  fontSize: 15,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final stackTiles = constraints.maxWidth < 220 || textScale >= 1.65;
-        if (stackTiles) {
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              dateTile,
-              const SizedBox(height: 12),
-              durationTile,
-            ],
-          );
-        }
-
-        return Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(child: dateTile),
-            const SizedBox(width: 12),
-            Expanded(child: durationTile),
-          ],
-        );
-      },
+      padding: const EdgeInsets.all(14),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        _fieldPair(principal, interest, textScale),
+        const SizedBox(height: 12),
+        Divider(
+            color: AppColors.accentFor(isDark).withValues(alpha: 0.12),
+            height: 1),
+        const SizedBox(height: 12),
+        _fieldPair(date, duration, textScale),
+      ]),
     );
   }
 
@@ -1270,61 +809,25 @@ class _AddBorrowerScreenState extends State<AddBorrowerScreen> {
     );
   }
 
-  Widget _buildNotesCard(bool isDark) {
-    final secondaryText = AppColors.secondaryText(isDark);
-    final hintColor = AppColors.tertiaryText(isDark);
-
-    return GlassCard(
-      borderRadius: 20,
-      blur: 16,
-      color: _glassFill(isDark, lightAlpha: 0.78),
-      border: _glassBorder(isDark, focused: _notesFocus.hasFocus),
-      boxShadow: _subtleGlassShadow(isDark),
-      onTap: () => _notesFocus.requestFocus(),
-      padding: const EdgeInsets.fromLTRB(16, 13, 16, 13),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Additional notes',
-            style: AppTypography.label(
-              color: secondaryText,
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          const SizedBox(height: 5),
-          AnimatedSize(
-            duration: const Duration(milliseconds: 180),
-            curve: Curves.easeOutCubic,
-            alignment: Alignment.topLeft,
-            child: AppTextFormField(
-              controller: _notesCtrl,
-              focusNode: _notesFocus,
-              keyboardType: AppKeyboardType.text,
-              textInputAction: AppKeyboardAction.done,
-              maxLines: _notesExpanded ? 4 : 1,
-              onChanged: (_) => _handleNotesFocusChange(),
-              onFieldSubmitted: _dismissKeyboard,
-              style: AppTypography.body(
-                color: AppColors.primaryText(isDark),
-                fontSize: 14.5,
-                fontWeight: FontWeight.w500,
-              ),
-              decoration: _bentoInputDecoration(
-                isDark: isDark,
-                hintText: 'Internal notes',
-                hintStyle: AppTypography.body(
-                  color: hintColor,
-                  fontSize: 14.5,
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget _buildNotesCard(bool isDark) => GlassCard(
+        borderRadius: 22,
+        blur: 16,
+        color: _glassFill(isDark, lightAlpha: 0.82),
+        border: _glassBorder(isDark),
+        boxShadow: _subtleGlassShadow(isDark),
+        padding: const EdgeInsets.all(14),
+        child: _input(
+          isDark: isDark,
+          label: 'Additional notes',
+          hint: 'Internal notes',
+          controller: _notesCtrl,
+          focus: _notesFocus,
+          keyboard: AppKeyboardType.text,
+          maxLines: 4,
+          action: AppKeyboardAction.done,
+          onSubmitted: _dismissKeyboard,
+        ),
+      );
 
   Widget _buildCtaButton(bool isDark) {
     return Container(

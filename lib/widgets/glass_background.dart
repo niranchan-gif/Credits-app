@@ -52,8 +52,10 @@ class GlassBackground extends StatelessWidget {
                 shape: BoxShape.circle,
                 gradient: RadialGradient(
                   colors: [
-                    AppColors.brandPrimary.withValues(alpha: isDark ? 0.24 : 0.26),
-                    AppColors.brandPrimary.withValues(alpha: isDark ? 0.08 : 0.10),
+                    AppColors.brandPrimary
+                        .withValues(alpha: isDark ? 0.24 : 0.18),
+                    AppColors.brandPrimary
+                        .withValues(alpha: isDark ? 0.08 : 0.10),
                     AppColors.brandPrimary.withValues(alpha: 0.0),
                   ],
                   stops: const [0.0, 0.52, 1.0],
@@ -75,7 +77,7 @@ class GlassBackground extends StatelessWidget {
                 shape: BoxShape.circle,
                 gradient: RadialGradient(
                   colors: [
-                    AppColors.brandGold.withValues(alpha: isDark ? 0.18 : 0.22),
+                    AppColors.brandGold.withValues(alpha: isDark ? 0.18 : 0.12),
                     AppColors.brandGold.withValues(alpha: isDark ? 0.05 : 0.07),
                     AppColors.brandGold.withValues(alpha: 0.0),
                   ],
@@ -99,7 +101,7 @@ class GlassBackground extends StatelessWidget {
                 gradient: RadialGradient(
                   colors: [
                     (isDark ? const Color(0xFF0E4A38) : const Color(0xFF7AD8BC))
-                        .withValues(alpha: isDark ? 0.22 : 0.24),
+                        .withValues(alpha: isDark ? 0.22 : 0.16),
                     Colors.transparent,
                   ],
                 ),

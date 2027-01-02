@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -17,10 +18,106 @@ import '../widgets/glass_card.dart';
 import '../widgets/sliding_glass_pill_bar.dart';
 import '../widgets/sync_status_indicator.dart';
 import 'borrower_loans_screen.dart';
+import 'add_borrower_screen.dart';
+import '../widgets/quick_add_dialog.dart';
 import '../services/backup_freshness_service.dart';
 import '../services/my_cash_service.dart';
 import '../widgets/app_keyboard/app_keyboard.dart';
 import '../widgets/my_cash_sheets.dart';
+
+/// Light-only frosted backdrop: blur all underlying glyphs before
+/// compositing a smooth transparency feather at the bottom edge.
+class _StatusBarGlass extends StatelessWidget {
+  final double height;
+  final bool isDark;
+
+  const _StatusBarGlass({required this.height, required this.isDark});
+
+  static Future<ui.FragmentProgram>? _program;
+  static bool _reported = false;
+
+  static Future<ui.FragmentProgram> _load() =>
+      ui.FragmentProgram.fromAsset('shaders/status_bar_feather.frag');
+
+  @override
+  Widget build(BuildContext context) {
+    final canvas = AppColors.canvasColor(isDark);
+    final tint = DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            canvas.withValues(alpha: 0.18),
+            canvas.withValues(alpha: 0.12),
+            canvas.withValues(alpha: 0.04),
+            canvas.withValues(alpha: 0.0),
+          ],
+          stops: const [0.0, 0.46, 0.78, 1.0],
+        ),
+      ),
+      child: const SizedBox.expand(),
+    );
+
+    // A composited fade is the fallback on renderers without image shaders.
+    Widget fallback() => ShaderMask(
+          blendMode: BlendMode.dstIn,
+          shaderCallback: (bounds) => const LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Colors.white, Colors.white, Colors.transparent],
+            stops: [0.0, 0.76, 1.0],
+          ).createShader(bounds),
+          child: BackdropFilter(
+            filter: ui.ImageFilter.blur(
+                sigmaX: 32, sigmaY: 32, tileMode: ui.TileMode.clamp),
+            child: tint,
+          ),
+        );
+
+    Widget material() {
+      if (!ui.ImageFilter.isShaderFilterSupported) return fallback();
+      return FutureBuilder<ui.FragmentProgram>(
+        future: _program ??= _load(),
+        builder: (context, snapshot) {
+          final program = snapshot.data;
+          if (program == null) return fallback();
+          try {
+            final shader = program.fragmentShader();
+            // Shader slots 0/1 are the filter's input texture dimensions.
+            shader.setFloat(2, height * MediaQuery.devicePixelRatioOf(context));
+            // True Gaussian pre-filter removes readable text. The shader only
+            // fades the already blurred image; it never samples raw glyphs.
+            final filter = ui.ImageFilter.compose(
+              inner: ui.ImageFilter.blur(
+                sigmaX: 32,
+                sigmaY: 32,
+                tileMode: ui.TileMode.clamp,
+              ),
+              outer: ui.ImageFilter.shader(shader),
+            );
+            if (!_reported) {
+              _reported = true;
+              debugPrint(
+                  'Credits status glass: transparent text-free feather active');
+            }
+            return BackdropFilter(filter: filter, child: tint);
+          } catch (_) {
+            return fallback();
+          }
+        },
+      );
+    }
+
+    return IgnorePointer(
+      child: SizedBox(
+        key: const ValueKey('home_status_bar_glass'),
+        height: height,
+        child: ClipRect(child: material()),
+      ),
+    );
+  }
+}
 
 class HomeScreen extends StatefulWidget {
   final bool handleBackInternally;
@@ -199,6 +296,10 @@ class HomeScreenState extends State<HomeScreen>
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final media = MediaQuery.of(context);
     final textScale = media.textScaler.scale(1.0);
+    final topInset = math.max(
+      math.max(media.padding.top, media.viewPadding.top),
+      28.0,
+    );
     final horizontalPad = media.size.width < 360 ? 14.0 : 16.0;
     final bottomClearance = media.padding.bottom +
         104.0 +
@@ -350,6 +451,7 @@ class HomeScreenState extends State<HomeScreen>
 
               return RefreshIndicator(
                 key: ValueKey<int>(_tab),
+                edgeOffset: topInset,
                 color: AppColors.accentFor(isDark),
                 backgroundColor: Theme.of(context).colorScheme.surface,
                 onRefresh: () async {
@@ -362,6 +464,12 @@ class HomeScreenState extends State<HomeScreen>
                   child: CustomScrollView(
                     physics: const AlwaysScrollableScrollPhysics(),
                     slivers: [
+                      // Keep the system clock/battery region at the top while
+                      // allowing the scroll content to pass underneath its blur.
+                      PinnedHeaderSliver(
+                        child:
+                            _StatusBarGlass(height: topInset, isDark: isDark),
+                      ),
                       SliverToBoxAdapter(
                         child: _buildHeader(
                           todayCollection,
@@ -373,21 +481,27 @@ class HomeScreenState extends State<HomeScreen>
                           horizontalPad: horizontalPad,
                         ),
                       ),
-                      SliverToBoxAdapter(
-                        child: _buildTabs(
-                          _query.trim().isNotEmpty
-                              ? matchingCollect.length
-                              : collectList.length,
-                          _query.trim().isNotEmpty
-                              ? matchingPaid.length
-                              : paidList.length,
-                          _query.trim().isNotEmpty
-                              ? matchingClosed.length
-                              : completedList.length,
-                          _query.trim().isNotEmpty
-                              ? matchingDummy.length
-                              : dummyList.length,
-                          horizontalPad: horizontalPad,
+                      SliverLayoutBuilder(
+                        builder: (context, constraints) => PinnedHeaderSliver(
+                          child: ColoredBox(
+                            color: AppColors.canvasColor(isDark),
+                            child: _buildTabs(
+                              _query.trim().isNotEmpty
+                                  ? matchingCollect.length
+                                  : collectList.length,
+                              _query.trim().isNotEmpty
+                                  ? matchingPaid.length
+                                  : paidList.length,
+                              _query.trim().isNotEmpty
+                                  ? matchingClosed.length
+                                  : completedList.length,
+                              _query.trim().isNotEmpty
+                                  ? matchingDummy.length
+                                  : dummyList.length,
+                              horizontalPad: horizontalPad,
+                              pinned: constraints.scrollOffset > 0.0,
+                            ),
+                          ),
                         ),
                       ),
                       if (isCrossTab && crossTabMessage != null)
@@ -518,17 +632,12 @@ class HomeScreenState extends State<HomeScreen>
     return AnimatedBuilder(
       animation: _searchExpandAnim,
       builder: (context, child) {
-        final media = MediaQuery.of(context);
-        final topInset = math.max(
-          math.max(media.padding.top, media.viewPadding.top),
-          28.0,
-        );
         return Padding(
           padding: EdgeInsets.fromLTRB(
             horizontalPad,
-            topInset + 24.0,
+            16.0,
             horizontalPad,
-            12.0 - (6.0 * _searchExpandAnim.value),
+            8.0 - (2.0 * _searchExpandAnim.value),
           ),
           child: child,
         );
@@ -712,11 +821,11 @@ class HomeScreenState extends State<HomeScreen>
                         GlassCard(
                           borderRadius: 24,
                           enableBlur: false,
-                          padding: EdgeInsets.fromLTRB(
-                            horizontalPad < 16 ? 16 : 22,
-                            20,
-                            horizontalPad < 16 ? 14 : 18,
-                            20,
+                          padding: const EdgeInsets.fromLTRB(
+                            16,
+                            18,
+                            16,
+                            12,
                           ),
                           gradient: AppColors.heroCardGradient,
                           border: Border.all(
@@ -781,6 +890,10 @@ class HomeScreenState extends State<HomeScreen>
                                         ),
                                       ],
                                     ),
+                                    const SizedBox(height: 14),
+                                    _buildMyCashTile(),
+                                    const SizedBox(height: 10),
+                                    _buildHomeActions(),
                                   ],
                                 ),
                                 const Positioned(
@@ -796,8 +909,6 @@ class HomeScreenState extends State<HomeScreen>
                             ),
                           ),
                         ),
-                        const SizedBox(height: 10),
-                        _buildMyCashTile(isDark),
                       ],
                     ),
                   ),
@@ -844,131 +955,154 @@ class HomeScreenState extends State<HomeScreen>
     );
   }
 
-  Widget _buildMyCashTile(bool isDark) {
-    final accent = AppColors.accentFor(isDark);
-
+  Widget _buildMyCashTile() {
     return AnimatedBuilder(
       animation: _myCash,
       builder: (context, _) {
         final isSet = _myCash.isSet;
         final expected = _myCash.expectedCash;
-        final valueColor = expected < 0 ? AppColors.errorFor(isDark) : accent;
-
-        return GlassCard(
-          borderRadius: 18,
-          enableBlur: false,
-          color: isDark
-              ? const Color(0xFF182822).withValues(alpha: 0.62)
-              : Colors.white.withValues(alpha: 0.78),
-          border: Border.all(
-            color: isDark
-                ? Colors.white.withValues(alpha: 0.12)
-                : Colors.white.withValues(alpha: 0.90),
-            width: 0.9,
+        return Material(
+          color: Colors.white.withValues(alpha: 0.09),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(15),
+            side: BorderSide(color: Colors.white.withValues(alpha: 0.12)),
           ),
-          boxShadow: [
-            BoxShadow(
-              color: const Color(0xFF0F241D)
-                  .withValues(alpha: isDark ? 0.18 : 0.04),
-              blurRadius: 10,
-              offset: const Offset(0, 3),
-            ),
-          ],
-          onTap: () {
-            if (isSet) {
-              showMyCashBreakdownSheet(context, service: _myCash);
-            } else {
-              showStartingCashEntrySheet(context, service: _myCash);
-            }
-          },
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          child: Row(
-            children: [
-              Icon(
-                LucideIcons.wallet,
-                size: 18,
-                color: accent,
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      'My Cash',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTypography.label(
-                        color: AppColors.primaryText(isDark),
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w600,
-                      ),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(15),
+            onTap: () {
+              if (isSet) {
+                showMyCashBreakdownSheet(context, service: _myCash);
+              } else {
+                showStartingCashEntrySheet(context, service: _myCash);
+              }
+            },
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+              child: Row(
+                children: [
+                  const Icon(LucideIcons.wallet, size: 19, color: Colors.white),
+                  const SizedBox(width: 9),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text('My Cash',
+                            style: AppTypography.label(
+                                color: Colors.white,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600)),
+                        if (isSet)
+                          Text('View breakdown',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTypography.secondary(
+                                  color: Colors.white.withValues(alpha: 0.8),
+                                  fontSize: 10.5)),
+                      ],
                     ),
-                    if (isSet)
-                      Text(
-                        'View breakdown',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTypography.secondary(
-                          color: AppColors.secondaryText(isDark),
-                          fontSize: 11.5,
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 10),
-              if (isSet)
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Flexible(
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: Alignment.centerRight,
-                        child: Text(
-                          fmtINR(expected),
+                  ),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    fit: FlexFit.tight,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerRight,
+                      child: Text(isSet ? fmtINR(expected) : 'Set cash',
                           maxLines: 1,
                           style: AppTypography.amountList(
-                            color: valueColor,
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
+                              color: isSet && expected < 0
+                                  ? const Color(0xFFFFB4AA)
+                                  : Colors.white,
+                              fontSize: isSet ? 16 : 12.5,
+                              fontWeight:
+                                  isSet ? FontWeight.w700 : FontWeight.w600)),
                     ),
-                    const SizedBox(width: 4),
-                    Icon(
-                      LucideIcons.chevronRight,
-                      size: 16,
-                      color: AppColors.secondaryText(isDark),
-                    ),
-                  ],
-                )
-              else
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      LucideIcons.plus,
-                      size: 14,
-                      color: accent,
-                    ),
-                    const SizedBox(width: 4),
-                    Text(
-                      'Set cash',
-                      style: AppTypography.label(
-                        color: accent,
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ],
-                ),
-            ],
+                  ),
+                  const SizedBox(width: 5),
+                  Icon(isSet ? LucideIcons.chevronRight : LucideIcons.plus,
+                      size: isSet ? 16 : 14, color: Colors.white),
+                ],
+              ),
+            ),
           ),
         );
+      },
+    );
+  }
+
+  Widget _buildHomeActions() {
+    return ValueListenableBuilder<bool>(
+      valueListenable: BackupFreshnessService.isReadOnlyMode,
+      builder: (context, locked, _) {
+        final scale = MediaQuery.textScalerOf(context).scale(1.0);
+        final buttonHeight = 46.0 + (scale - 1.0).clamp(0.0, 0.8) * 24.0;
+        Widget action(String label, IconData icon, VoidCallback onTap) {
+          const color = Colors.white;
+          return Expanded(
+            child: Semantics(
+              button: true,
+              enabled: !locked,
+              child: Material(
+                color: Colors.white.withValues(alpha: locked ? 0.06 : 0.13),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  side: BorderSide(color: Colors.white.withValues(alpha: 0.20)),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: locked
+                      ? null
+                      : () {
+                          if (BackupFreshnessService.isReadOnlyMode.value) {
+                            return;
+                          }
+                          onTap();
+                        },
+                  child: SizedBox(
+                    height: buttonHeight,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 7, vertical: 6),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(icon,
+                              size: 18,
+                              color: color.withValues(alpha: locked ? 0.4 : 1)),
+                          const SizedBox(width: 6),
+                          Flexible(
+                            child: Text(label,
+                                textAlign: TextAlign.center,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppTypography.label(
+                                    color: color.withValues(
+                                        alpha: locked ? 0.4 : 1),
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600)),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+        }
+
+        return Row(children: [
+          action('Add Borrower', LucideIcons.userPlus, () {
+            Navigator.push(context,
+                MaterialPageRoute(builder: (_) => const AddBorrowerScreen()));
+          }),
+          const SizedBox(width: 10),
+          action('Quick Pay', LucideIcons.zap, () {
+            showDialog(
+                context: context, builder: (_) => const QuickAddDialog());
+          }),
+        ]);
       },
     );
   }
@@ -1325,13 +1459,22 @@ class HomeScreenState extends State<HomeScreen>
     int completed,
     int dummy, {
     required double horizontalPad,
+    required bool pinned,
   }) {
+    final textScale = MediaQuery.textScalerOf(context).scale(1.0);
+    // Match the borrower card's 46px content + 24px vertical padding, even at large text sizes.
+    final cardHeight = 46.0 * textScale.clamp(1.0, 1.35) + 24.0;
+    final pillTextExtra = (textScale - 1.0).clamp(0.0, 0.8) * 16.0;
     return SlidingGlassPillBar(
-      margin: EdgeInsets.fromLTRB(horizontalPad, 2, horizontalPad, 12),
-      height: 62,
-      borderRadius: 31,
+      margin: EdgeInsets.fromLTRB(horizontalPad, 0, horizontalPad, 8),
+      height: cardHeight - pillTextExtra,
+      borderRadius: 24,
       blur: 22,
-      trackPadding: const EdgeInsets.all(5),
+      // Keep the same control height but remove the visual top inset when
+      // pinned. The actual tab touch surface starts at the status-bar edge.
+      trackPadding: pinned
+          ? const EdgeInsets.fromLTRB(5, 0, 5, 10)
+          : const EdgeInsets.all(5),
       badgeFontSize: 16.0,
       labelFontSize: 12.5,
       selectedIndex: _tab,
@@ -1360,8 +1503,8 @@ class HomeScreenState extends State<HomeScreen>
         confirmDismiss: (dir) async {
           if (BackupFreshnessService.isReadOnlyMode.value) {
             ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: const Text('Cannot record payment in Read Only Mode'),
+              const SnackBar(
+                content: Text('Cannot record payment in Read Only Mode'),
                 backgroundColor: AppColors.error,
               ),
             );

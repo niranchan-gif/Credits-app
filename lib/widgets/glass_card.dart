@@ -38,7 +38,7 @@ class GlassCard extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final radius = BorderRadius.circular(borderRadius);
 
-    final Gradient? effectiveGradient = gradient ??
+    final Gradient effectiveGradient = gradient ??
         (color != null
             ? LinearGradient(
                 begin: Alignment.topCenter,
@@ -61,8 +61,8 @@ class GlassCard extends StatelessWidget {
                         const Color(0xFF12211C).withValues(alpha: 0.46),
                       ]
                     : [
-                        Colors.white.withValues(alpha: 0.64),
-                        const Color(0xFFEAF3EE).withValues(alpha: 0.44),
+                        Colors.white.withValues(alpha: 0.76),
+                        const Color(0xFFEAF3EE).withValues(alpha: 0.62),
                       ],
               ));
 

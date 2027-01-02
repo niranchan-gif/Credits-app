@@ -1,4 +1,6 @@
 import 'dart:ui';
+import 'dart:math' as math;
+import 'liquid_backdrop.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
 import 'package:flutter/services.dart';
@@ -76,6 +78,7 @@ class _SlidingGlassPillBarState extends State<SlidingGlassPillBar>
   late final AnimationController _controller;
   late final AnimationController _lensController;
   late double _pillPos;
+  int _snapGeneration = 0;
   bool _isDragging = false;
   bool _isPressed = false;
   double _dragStartPillPos = 0.0;
@@ -86,8 +89,8 @@ class _SlidingGlassPillBarState extends State<SlidingGlassPillBar>
     _pillPos = widget.selectedIndex.toDouble();
     _lensController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 200),
-      reverseDuration: const Duration(milliseconds: 260),
+      duration: const Duration(milliseconds: 340),
+      reverseDuration: const Duration(milliseconds: 380),
     );
     _controller = AnimationController.unbounded(vsync: this)
       ..addListener(() {
@@ -131,6 +134,7 @@ class _SlidingGlassPillBarState extends State<SlidingGlassPillBar>
   }
 
   void _snapToIndex(int index, {double velocity = 0.0}) {
+    final generation = ++_snapGeneration;
     final target =
         index.toDouble().clamp(0.0, (widget.items.length - 1).toDouble());
     final disableAnim = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
@@ -154,7 +158,7 @@ class _SlidingGlassPillBarState extends State<SlidingGlassPillBar>
       tolerance: const Tolerance(distance: 0.001, velocity: 0.001),
     );
     _controller.animateWith(simulation).whenCompleteOrCancel(() {
-      if (mounted && !_isDragging) {
+      if (mounted && !_isDragging && generation == _snapGeneration) {
         setState(() => _pillPos = target);
       }
     });
@@ -187,8 +191,8 @@ class _SlidingGlassPillBarState extends State<SlidingGlassPillBar>
                         const Color(0xFF13251E).withValues(alpha: 0.80),
                       ]
                     : [
-                        const Color(0xFFD7E6DE).withValues(alpha: 0.88),
-                        const Color(0xFFC5DACF).withValues(alpha: 0.82),
+                        Colors.white.withValues(alpha: 0.78),
+                        const Color(0xFFDAE9E0).withValues(alpha: 0.72),
                       ]),
           );
 
@@ -197,7 +201,7 @@ class _SlidingGlassPillBarState extends State<SlidingGlassPillBar>
             ? Colors.white.withValues(alpha: 0.24)
             : (isDark
                 ? Colors.white.withValues(alpha: 0.14)
-                : const Color(0xFF1F5E4B).withValues(alpha: 0.16)));
+                : const Color(0xFF1F5E4B).withValues(alpha: 0.10)));
 
     final activeColor = widget.activeColor ??
         (widget.isEmeraldTrack
@@ -220,7 +224,8 @@ class _SlidingGlassPillBarState extends State<SlidingGlassPillBar>
     final textScale = MediaQuery.textScalerOf(context).scale(1.0);
     final effectiveHeight =
         widget.height + ((textScale - 1.0).clamp(0.0, 0.8) * 16.0);
-    final padInset = widget.trackPadding.resolve(Directionality.of(context)).left;
+    final padInset =
+        widget.trackPadding.resolve(Directionality.of(context)).left;
     final pillRadius = (widget.borderRadius - padInset).clamp(10.0, 34.0);
 
     Widget buildDestinationTrack() {
@@ -230,7 +235,8 @@ class _SlidingGlassPillBarState extends State<SlidingGlassPillBar>
           final avgStepWidth = count > 0 ? totalWidth / count : totalWidth;
 
           // Compute exact slot lefts/widths (expanding for active pill when enabled)
-          final List<double> itemWidths = List<double>.filled(count, avgStepWidth);
+          final List<double> itemWidths =
+              List<double>.filled(count, avgStepWidth);
           final List<double> itemLefts = List<double>.filled(count, 0.0);
 
           if (widget.expandActivePill && count > 0) {
@@ -243,8 +249,9 @@ class _SlidingGlassPillBarState extends State<SlidingGlassPillBar>
             double cursor = 0.0;
             for (int i = 0; i < count; i++) {
               itemLefts[i] = cursor;
-              itemWidths[i] =
-                  weightSum > 0 ? (weights[i] / weightSum) * totalWidth : avgStepWidth;
+              itemWidths[i] = weightSum > 0
+                  ? (weights[i] / weightSum) * totalWidth
+                  : avgStepWidth;
               cursor += itemWidths[i];
             }
           } else {
@@ -289,8 +296,9 @@ class _SlidingGlassPillBarState extends State<SlidingGlassPillBar>
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
               onHorizontalDragStart: (details) {
-                _controller.stop();
                 _isDragging = true;
+                ++_snapGeneration;
+                _controller.stop();
                 _dragStartPillPos = _pillPos;
                 _setLensActive(true);
               },
@@ -345,64 +353,131 @@ class _SlidingGlassPillBarState extends State<SlidingGlassPillBar>
                         final lift = Curves.easeOutCubic.transform(
                           _lensController.value,
                         );
-                        final lensScale = 1.0 + (0.036 * lift);
-                        return Transform.scale(
-                          scale: lensScale,
-                          child: Container(
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(pillRadius),
-                              color: widget.pillColor,
-                              gradient: widget.pillColor != null
-                                  ? null
-                                  : LinearGradient(
-                                      begin: Alignment.topCenter,
-                                      end: Alignment.bottomCenter,
-                                      colors: widget.isEmeraldTrack
-                                          ? [
-                                              Colors.white.withValues(
-                                                alpha: 0.26 - (0.04 * lift),
-                                              ),
-                                              Colors.white.withValues(
-                                                alpha: 0.14 - (0.04 * lift),
-                                              ),
-                                            ]
-                                          : (isDark
-                                              ? [
-                                                  Color.lerp(
-                                                    const Color(0xFF33755D),
-                                                    Colors.white,
-                                                    0.14 * lift,
-                                                  )!.withValues(
-                                                    alpha: 0.90 - (0.24 * lift),
-                                                  ),
-                                                  const Color(0xFF214E3E)
-                                                      .withValues(
-                                                    alpha: 0.94 - (0.28 * lift),
-                                                  ),
-                                                ]
-                                              : [
-                                                  Colors.white.withValues(
-                                                    alpha: 0.98 - (0.14 * lift),
-                                                  ),
-                                                  Colors.white.withValues(
-                                                    alpha: 0.92 - (0.16 * lift),
-                                                  ),
-                                                ]),
+                        final wiggle =
+                            math.sin(_lensController.value * math.pi * 2.6) *
+                                    0.028 *
+                                    lift +
+                                (_isDragging
+                                    ? math.sin(_pillPos * math.pi * 2) *
+                                        0.028 *
+                                        lift
+                                    : 0.0);
+                        return Transform.rotate(
+                          angle: wiggle,
+                          child: Transform.scale(
+                            scaleX: 1.0 + 0.075 * lift,
+                            scaleY: 1.0 + 0.14 * lift,
+                            child: CustomPaint(
+                              foregroundPainter: LiquidPillRimPainter(
+                                radius: pillRadius,
+                                darkSurface: isDark || widget.isEmeraldTrack,
+                                raised: true,
+                                lift: lift,
+                              ),
+                              child: Stack(
+                                fit: StackFit.expand,
+                                clipBehavior: Clip.none,
+                                children: [
+                                  LiquidBackdrop(
+                                    radius: pillRadius,
+                                    strength: 0.95 + 0.7 * lift,
+                                    softness: 0.025,
+                                    fallbackBlur: 18,
+                                    child: const SizedBox.expand(),
+                                  ),
+                                  Container(
+                                    decoration: BoxDecoration(
+                                      borderRadius:
+                                          BorderRadius.circular(pillRadius),
+                                      color: widget.pillColor,
+                                      gradient: widget.pillColor != null
+                                          ? null
+                                          : LinearGradient(
+                                              begin: Alignment.topCenter,
+                                              end: Alignment.bottomCenter,
+                                              colors: widget.isEmeraldTrack
+                                                  ? [
+                                                      Colors.white.withValues(
+                                                        alpha: 0.26 -
+                                                            (0.04 * lift),
+                                                      ),
+                                                      Colors.white.withValues(
+                                                        alpha: 0.14 -
+                                                            (0.04 * lift),
+                                                      ),
+                                                    ]
+                                                  : (isDark
+                                                      ? [
+                                                          Color.lerp(
+                                                            const Color(
+                                                                0xFF33755D),
+                                                            Colors.white,
+                                                            0.14 * lift,
+                                                          )!
+                                                              .withValues(
+                                                            alpha: 0.90 -
+                                                                (0.24 * lift),
+                                                          ),
+                                                          const Color(
+                                                                  0xFF214E3E)
+                                                              .withValues(
+                                                            alpha: 0.94 -
+                                                                (0.28 * lift),
+                                                          ),
+                                                        ]
+                                                      : [
+                                                          Colors.white
+                                                              .withValues(
+                                                            alpha: 0.80 -
+                                                                (0.14 * lift),
+                                                          ),
+                                                          const Color(
+                                                                  0xFFE7F2EC)
+                                                              .withValues(
+                                                            alpha: 0.68 -
+                                                                (0.12 * lift),
+                                                          ),
+                                                        ]),
+                                            ),
+                                      border: Border.all(
+                                        color: widget.pillBorderColor ??
+                                            (lift > 0.02
+                                                ? Colors.white.withValues(
+                                                    alpha: isDark ||
+                                                            widget
+                                                                .isEmeraldTrack
+                                                        ? 0.55
+                                                        : 0.98,
+                                                  )
+                                                : (widget.isEmeraldTrack
+                                                    ? Colors.white
+                                                        .withValues(alpha: 0.30)
+                                                    : (isDark
+                                                        ? Colors.white
+                                                            .withValues(
+                                                                alpha: 0.22)
+                                                        : const Color(
+                                                                0xFF1F5E4B)
+                                                            .withValues(
+                                                                alpha: 0.12)))),
+                                        width: 1.0,
+                                      ),
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: const Color(0xFF123C2D)
+                                              .withValues(
+                                            alpha:
+                                                isDark || widget.isEmeraldTrack
+                                                    ? 0.24 + 0.07 * lift
+                                                    : 0.12 + 0.06 * lift,
+                                          ),
+                                          blurRadius: 6 + 4 * lift,
+                                          offset: Offset(0, 2 + lift),
+                                        ),
+                                      ],
                                     ),
-                              border: Border.all(
-                                color: widget.pillBorderColor ??
-                                    (lift > 0.02
-                                        ? Colors.white.withValues(
-                                            alpha: isDark || widget.isEmeraldTrack
-                                                ? 0.55
-                                                : 0.98,
-                                          )
-                                        : (widget.isEmeraldTrack
-                                            ? Colors.white.withValues(alpha: 0.30)
-                                            : (isDark
-                                                ? Colors.white.withValues(alpha: 0.22)
-                                                : const Color(0xFF1F5E4B).withValues(alpha: 0.12)))),
-                                width: 1.0,
+                                  ),
+                                ],
                               ),
                             ),
                           ),
@@ -424,10 +499,10 @@ class _SlidingGlassPillBarState extends State<SlidingGlassPillBar>
                       final showLabel = widget.showInactiveLabels ||
                           (item.icon == null) ||
                           proximity > 0.18;
-                      final labelProgress = widget.showInactiveLabels ||
-                              item.icon == null
-                          ? 1.0
-                          : ((proximity - 0.18) / 0.82).clamp(0.0, 1.0);
+                      final labelProgress =
+                          widget.showInactiveLabels || item.icon == null
+                              ? 1.0
+                              : ((proximity - 0.18) / 0.82).clamp(0.0, 1.0);
 
                       Widget itemContent;
                       if (item.icon == null) {
@@ -586,32 +661,36 @@ class _SlidingGlassPillBarState extends State<SlidingGlassPillBar>
     }
 
     Widget bar = RepaintBoundary(
-      child: AnimatedBuilder(
-        animation: _lensController,
-        builder: (context, child) {
-          final press = Curves.easeOutCubic.transform(_lensController.value);
-          return Transform.scale(
-            scale: 1.0 - (0.008 * press),
-            child: child,
-          );
-        },
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(widget.borderRadius),
-          child: BackdropFilter(
-            filter: ImageFilter.blur(
-              sigmaX: widget.blur,
-              sigmaY: widget.blur,
-              tileMode: TileMode.decal,
-            ),
-            child: Container(
-              height: effectiveHeight,
-              padding: widget.trackPadding,
-              decoration: BoxDecoration(
-                color: widget.trackColor,
-                gradient: defaultTrackGradient,
-                borderRadius: BorderRadius.circular(widget.borderRadius),
-                border: Border.all(color: trackBorder, width: 1.0),
+      child: SizedBox(
+        height: effectiveHeight,
+        child: Stack(
+          fit: StackFit.expand,
+          clipBehavior: Clip.none,
+          children: [
+            // Clip only the glass background, not the interactive lens: the
+            // latter can stretch and lift beyond the track when held.
+            CustomPaint(
+              foregroundPainter: LiquidPillRimPainter(
+                radius: widget.borderRadius,
+                darkSurface: isDark || widget.isEmeraldTrack,
               ),
+              child: LiquidBackdrop(
+                radius: widget.borderRadius,
+                strength: 0.65,
+                softness: 0.035,
+                fallbackBlur: widget.blur,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: widget.trackColor,
+                    gradient: defaultTrackGradient,
+                    borderRadius: BorderRadius.circular(widget.borderRadius),
+                    border: Border.all(color: trackBorder, width: 1),
+                  ),
+                ),
+              ),
+            ),
+            Padding(
+              padding: widget.trackPadding,
               child: widget.trailingAction == null
                   ? buildDestinationTrack()
                   : Row(
@@ -623,7 +702,7 @@ class _SlidingGlassPillBarState extends State<SlidingGlassPillBar>
                       ],
                     ),
             ),
-          ),
+          ],
         ),
       ),
     );
@@ -634,4 +713,84 @@ class _SlidingGlassPillBarState extends State<SlidingGlassPillBar>
 
     return bar;
   }
+}
+
+/// Paints a curved, directional beveled rim on top of an existing glass
+/// surface. Strokes stay inside the rounded silhouette; labels remain crisp.
+class LiquidPillRimPainter extends CustomPainter {
+  final double radius;
+  final bool darkSurface;
+  final bool raised;
+  final double lift;
+
+  const LiquidPillRimPainter({
+    required this.radius,
+    required this.darkSurface,
+    this.raised = false,
+    this.lift = 0,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.width < 8 || size.height < 8) return;
+    final rect = Offset.zero & size;
+    final r = radius.clamp(0.0, size.shortestSide / 2);
+    RRect rim(double inset) => RRect.fromRectAndRadius(
+          rect.deflate(inset),
+          Radius.circular((r - inset).clamp(0.0, r)),
+        );
+
+    // A darker lower bevel and light upper bevel create curved glass depth,
+    // without laying a gradient across the text or icons.
+    final shade =
+        darkSurface ? const Color(0xFF061D15) : const Color(0xFF487865);
+    final bright = Colors.white.withValues(
+      alpha: darkSurface ? (raised ? 0.76 : 0.50) : 0.98,
+    );
+    canvas.drawRRect(
+      rim(1.8),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = raised ? 2.8 + lift * 0.5 : 2.2
+        ..shader = LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            bright,
+            bright.withValues(alpha: 0.12),
+            shade.withValues(alpha: raised ? 0.24 : 0.13),
+            bright.withValues(alpha: darkSurface ? 0.40 : 0.74),
+          ],
+          stops: const [0.0, 0.38, 0.72, 1.0],
+        ).createShader(rect),
+    );
+
+    // Fine opposing edge reflections follow the rounded ends of the pill.
+    canvas.drawRRect(
+      rim(0.65),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.15
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            bright,
+            bright.withValues(alpha: 0.10),
+            shade.withValues(alpha: raised ? 0.36 : 0.22),
+          ],
+          stops: const [0, 0.48, 1],
+        ).createShader(rect),
+    );
+  }
+
+  @override
+  bool? hitTest(Offset position) => false;
+
+  @override
+  bool shouldRepaint(covariant LiquidPillRimPainter oldDelegate) =>
+      radius != oldDelegate.radius ||
+      darkSurface != oldDelegate.darkSurface ||
+      raised != oldDelegate.raised ||
+      lift != oldDelegate.lift;
 }

@@ -17,6 +17,7 @@ void main() {
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
     statusBarColor: Colors.transparent,
+    systemStatusBarContrastEnforced: false,
     statusBarIconBrightness: Brightness.dark,
     systemNavigationBarColor: Colors.transparent,
     systemNavigationBarDividerColor: Colors.transparent,
@@ -51,6 +52,7 @@ class LoanManagerApp extends StatelessWidget {
               final isDark = Theme.of(context).brightness == Brightness.dark;
               final overlayStyle = SystemUiOverlayStyle(
                 statusBarColor: Colors.transparent,
+                systemStatusBarContrastEnforced: false,
                 statusBarIconBrightness: isDark ? Brightness.light : Brightness.dark,
                 statusBarBrightness: isDark ? Brightness.dark : Brightness.light,
                 systemNavigationBarColor: Colors.transparent,
